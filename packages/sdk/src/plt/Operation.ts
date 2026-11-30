@@ -2,7 +2,7 @@ import type { UnscopedTokenUpdatePayload } from '../types.js';
 import * as Cbor from './Cbor.js';
 import * as CborAccountAddress from './CborAccountAddress.js';
 import * as CborMemo from './CborMemo.js';
-import * as LockConfig from './LockConfig.js';
+import * as LockCreateConfig from './LockCreateConfig.js';
 import * as LockId from './LockId.js';
 import * as TokenAmount from './TokenAmount.js';
 import * as TokenId from './TokenId.js';
@@ -14,6 +14,7 @@ import {
     TokenTransfer,
     TokenUpdateAdminRolesDetails,
 } from './TokenOperation.js';
+import { operationValue } from './cbor-encode.js';
 import { parseMetadataUpdate, parseTokenOperation } from './cbor-parse.js';
 
 /** Enum representing the types of unscoped token update operations. */
@@ -47,7 +48,7 @@ type OperationGen<Type extends OperationType, T extends object> = {
 };
 
 /** Unscoped operation that creates a lock. */
-export type LockCreateOperation = OperationGen<OperationType.LockCreate, LockConfig.Type>;
+export type LockCreateOperation = OperationGen<OperationType.LockCreate, LockCreateConfig.Type>;
 
 /** Details for cancelling a lock. */
 export type LockCancel = {
@@ -144,6 +145,21 @@ export type Operation =
     | LockReleaseOperation;
 
 /**
+ * Cancellation construction details. Details that are not also included in {@link LockCancel} are not included
+ * when encoded.
+ */
+export type LockCancelInput = LockCancel & {
+    /** Non-negative balance references of a lock. */
+    balanceReferences: bigint;
+};
+
+/** Cancellation operation with explicit state-dependent estimation context, including zero. */
+export type LockCancelOperationInput = OperationGen<OperationType.LockCancel, LockCancelInput>;
+
+/** Operations accepted by construction helpers, requiring context for cancellation. */
+export type OperationInput = Exclude<Operation, LockCancelOperation> | LockCancelOperationInput;
+
+/**
  * Convert an existing token operation into an Unscoped Token Update token operation by adding an explicit token id.
  *
  * @param token token id the operation applies to.
@@ -165,15 +181,7 @@ export function createTokenOperationWithId(token: TokenId.Type, operation: Token
  * @returns CBOR encoded operation sequence.
  */
 export function encodeOperations(operations: Operation | Operation[]): Cbor.Type {
-    return Cbor.encode(
-        [operations].flat().map((op) => {
-            if (OperationType.TokenUpdateMetadata in op) {
-                const { token, ...details } = op.tokenUpdateMetadata;
-                return { tokenUpdateMetadata: { token, ...parseMetadataUpdate(details) } };
-            }
-            return op;
-        })
-    );
+    return Cbor.encode([operations].flat().map(operationValue));
 }
 
 /**
@@ -311,7 +319,7 @@ function parseOperation(decoded: unknown): Operation | UnknownOperation {
             return { [type]: { token, ...(parsed as Record<string, object>)[key] } } as TokenOperationWithId;
         }
         case OperationType.LockCreate:
-            return { [type]: LockConfig.fromCBORValue(details) };
+            return { [type]: LockCreateConfig.fromCBORValue(details) };
         case OperationType.LockCancel:
             return { [type]: parseLockCancel(details) };
         case OperationType.LockFund:

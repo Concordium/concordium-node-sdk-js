@@ -2,40 +2,6 @@
 
 ## Unreleased
 
-### Added
-
-- `Network` can now also be a `GenesisHashPrefix.Type`: the first 32 lowercase hex characters of a chain's genesis block
-  hash. This identifies any chain, including ones without a well-known name, and is written into DIDs as
-  `did:ccd:<prefix>:…` (e.g. `did:ccd:4221332d34e1694168c2a0c0b3fd0f27:idp:0`), matching `ccd:<prefix>` chain IDs.
-- Network helpers: `networkToString`, `networkFromString`, `isSameNetwork`, `getNetworkGenesisHashPrefix`,
-  `networkFromChainId`, `networkToChainId` and `getKeyDerivationNetwork`, and the `GenesisHashPrefix` module
-  (`Type`, `TESTNET`, `MAINNET`, `instanceOf`, `fromHexString`, `fromGenesisHash`, `toHexString`).
-- DID classes for the remaining Concordium DID types, alongside `IdentityProviderDID` and `ContractInstanceDID`, each
-  with `fromJSON`/`toJSON`: `AccountAddressDID` (`acc`), `AccountCredentialDID` (`cred`), `ContractDataDID`
-  (`sci:<index>:<subindex>/<entrypoint>[/<parameter>]`), `PublicKeyDID` (`pkc`) and `EncryptedIdentityCredentialDID`
-  (`encidcred`). `ConcordiumDID` is the union of all DID classes, and `parseDID` parses a DID of any type.
-- `IdentityProviderDID.fromChainId`, `createAccountAddressDID` and `createPublicKeyDID`.
-
-### Changed
-
-- `Network` is now `'Testnet' | 'Mainnet' | GenesisHashPrefix.Type`. Every function that takes a `Network` accepts a
-  genesis hash prefix, and existing calls compile and behave as before. Code that checks a `Network` exhaustively must
-  handle the genesis hash prefix case to compile.
-- Key derivation (`ConcordiumHdWallet`, identity requests and recovery, ID proofs, credential deployment) only
-  distinguishes mainnet from every other network: `'Mainnet'` and the mainnet genesis hash prefix derive as mainnet
-  (coin type 919), every other network derives as testnet (coin type 1).
-- Network checks when verifying credentials compare chains: a credential with a `did:ccd:testnet:…` subject verifies
-  against the testnet genesis hash prefix, and the other way round.
-- DIDs built for `'Testnet'`/`'Mainnet'` are unchanged, and parsing `did:ccd:testnet:…` still gives `'Testnet'`.
-  `IdentityProviderDID.fromJSON` and `ContractInstanceDID.fromJSON` now reject unknown network names instead of
-  returning them capitalised, and accept DIDs without a network segment (meaning mainnet).
-  `ContractInstanceDID.fromJSON` also accepts an omitted subindex (`sci:<index>`, meaning subindex 0).
-- `createAccountDID`, `createWeb3IdDID` and `createIdentityStatementDID` now validate their inputs and throw on a
-  malformed credential registration ID, public key or identity provider index, instead of returning an invalid DID.
-  `createWeb3IdDID` writes the public key as lowercase hex.
-- Verifying credential metadata (`verifyCredentialMetadata`, `getPublicData`, `VerifiableCredentialV1.verifyMetadata`)
-  parses the subject and issuer DIDs fully, and rejects malformed DIDs that were accepted before.
-
 - TokenUpdate payloads and JSON use flat `variant: 'scoped' | 'unscoped'` fields; wrappers add only `type`. Legacy scoped JSON without `variant` remains accepted with a valid non-empty `tokenId`; scoped P9/P10 bytes are unchanged.
 - **Breaking** TokenUpdate supports Scoped (`ScopedTokenUpdatePayload`, non-empty `tokenId`, CBOR-encoded `TokenOperation[]`) and Unscoped (`UnscopedTokenUpdatePayload`, omitted `tokenId`, CBOR-encoded `Operation[]`) payloads. `createTokenUpdatePayload({ tokenId, operations })` creates scoped payloads; omitting `tokenId` creates unscoped payloads. Single-token clients remain scoped; lock clients emit unscoped payloads without protocol negotiation. Unscoped updates require P11.
 - **Breaking:** TokenUpdate summaries expose one flat `OperationEvent` list of token and lock events. Unified protobuf events are preferred, with fallback to legacy token events for P9/P10. Added `LockAmount` and `UnlockAmount` events; removed transfer `fromLock`/`toLock` fields. Existing token event JSON remains unchanged.
@@ -61,6 +27,10 @@
 - **Breaking:** Lock queries return a versioned `LockConfig`. Use `LockConfig.isKnown` before accessing typed fields.
   Readable unknown versions retain their numeric version and decoded fields; opt-in validation rejects unsupported
   configurations.
+
+## 13.0.0-alpha.3 (devnet-p11-3)
+
+Includes changes from version 12.1.0
 
 ## 13.0.0-alpha.2 (devnet-p11-3)
 
@@ -104,6 +74,47 @@
 - `TokenAdminRole.UpdateAllowList` value corrected from `'allowList'` to `'updateAllowList'`, and `TokenAdminRole.UpdateDenyList` from `'denyList'` to `'updateDenyList'`, to match the canonical CDDL role strings.
 - Added `TokenRoleAuthorizations` and `TokenAuthorizationsDetails` types representing the decoded CBOR structure returned by `getTokenAuthorizations`.
 - `Cbor.decode` now accepts `'TokenAuthorizationsDetails'` as a type hint, decoding the CBOR `details` field of `TokenAuthorizations` into a `Partial<Record<TokenAdminRole, TokenRoleAuthorizations>>`.
+
+## 12.1.0
+
+### Added
+
+- `createUnsignedCredentialForExistingAccountV1` and `createUnsignedCredentialForExistingAccountV1NoSeed`, which create
+  an unsigned credential for an existing account using the version 1 algorithm. Unlike
+  `createUnsignedCredentialForExistingAccount`, the attribute commitment randomness is derived from the seed or supplied
+  by the caller instead of being generated at random.
+- `Network` can now also be a `GenesisHashPrefix.Type`: the first 32 lowercase hex characters of a chain's genesis block
+  hash. This identifies any chain, including ones without a well-known name, and is written into DIDs as
+  `did:ccd:<prefix>:…` (e.g. `did:ccd:4221332d34e1694168c2a0c0b3fd0f27:idp:0`), matching `ccd:<prefix>` chain IDs.
+- Network helpers: `networkToString`, `networkFromString`, `isSameNetwork`, `getNetworkGenesisHashPrefix`,
+  `networkFromChainId`, `networkToChainId` and `getKeyDerivationNetwork`, and the `GenesisHashPrefix` module
+  (`Type`, `TESTNET`, `MAINNET`, `instanceOf`, `fromHexString`, `fromGenesisHash`, `toHexString`).
+- DID classes for the remaining Concordium DID types, alongside `IdentityProviderDID` and `ContractInstanceDID`, each
+  with `fromJSON`/`toJSON`: `AccountAddressDID` (`acc`), `AccountCredentialDID` (`cred`), `ContractDataDID`
+  (`sci:<index>:<subindex>/<entrypoint>[/<parameter>]`), `PublicKeyDID` (`pkc`) and `EncryptedIdentityCredentialDID`
+  (`encidcred`). `ConcordiumDID` is the union of all DID classes, and `parseDID` parses a DID of any type.
+- `IdentityProviderDID.fromChainId`, `createAccountAddressDID` and `createPublicKeyDID`.
+
+### Changed
+
+- Bumped `@concordium/rust-bindings` to 4.1.0.
+- `Network` is now `'Testnet' | 'Mainnet' | GenesisHashPrefix.Type`. Every function that takes a `Network` accepts a
+  genesis hash prefix, and existing calls compile and behave as before. Code that checks a `Network` exhaustively must
+  handle the genesis hash prefix case to compile.
+- Key derivation (`ConcordiumHdWallet`, identity requests and recovery, ID proofs, credential deployment) only
+  distinguishes mainnet from every other network: `'Mainnet'` and the mainnet genesis hash prefix derive as mainnet
+  (coin type 919), every other network derives as testnet (coin type 1).
+- Network checks when verifying credentials compare chains: a credential with a `did:ccd:testnet:…` subject verifies
+  against the testnet genesis hash prefix, and the other way round.
+- DIDs built for `'Testnet'`/`'Mainnet'` are unchanged, and parsing `did:ccd:testnet:…` still gives `'Testnet'`.
+  `IdentityProviderDID.fromJSON` and `ContractInstanceDID.fromJSON` now reject unknown network names instead of
+  returning them capitalised, and accept DIDs without a network segment (meaning mainnet).
+  `ContractInstanceDID.fromJSON` also accepts an omitted subindex (`sci:<index>`, meaning subindex 0).
+- `createAccountDID`, `createWeb3IdDID` and `createIdentityStatementDID` now validate their inputs and throw on a
+  malformed credential registration ID, public key or identity provider index, instead of returning an invalid DID.
+  `createWeb3IdDID` writes the public key as lowercase hex.
+- Verifying credential metadata (`verifyCredentialMetadata`, `getPublicData`, `VerifiableCredentialV1.verifyMetadata`)
+  parses the subject and issuer DIDs fully, and rejects malformed DIDs that were accepted before.
 
 ## 12.0.3
 

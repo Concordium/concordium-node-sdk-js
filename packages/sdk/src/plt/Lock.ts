@@ -1,6 +1,12 @@
 import { ConcordiumGRPCClient } from '../grpc/GRPCClient.js';
 import { isKnown } from '../grpc/upward.js';
-import { AccountAddress, TokenUpdatePayload, TransactionExpiry, TransactionHash } from '../pub/types.js';
+import {
+    AccountAddress,
+    TokenUpdateInput,
+    TransactionExpiry,
+    TransactionHash,
+    UnscopedTokenUpdateInput,
+} from '../pub/types.js';
 import { AccountSigner } from '../signHelpers.js';
 import { Payload, Transaction } from '../transactions/index.js';
 import { TransactionSummaryType } from '../types.js';
@@ -8,18 +14,19 @@ import { TransactionKindString } from '../types/blockItemSummary.js';
 import { SequenceNumber } from '../types/index.js';
 import { LockCreatedEvent, TransactionEventTag } from '../types/transactionEvent.js';
 import * as LockConfig from './LockConfig.js';
+import type * as LockCreateConfig from './LockCreateConfig.js';
 import * as Token from './Token.js';
-import { createTokenUpdatePayload } from './TokenOperation.js';
+import { createTokenUpdateInput } from './TokenOperation.js';
 import {
     Cbor,
     CborAccountAddress,
-    LockCancel,
+    LockCancelInput,
     LockFund,
     LockId,
     LockInfo,
     LockRelease,
     LockSend,
-    Operation,
+    OperationInput,
     OperationType,
     TokenAmount,
     TokenId,
@@ -29,6 +36,8 @@ import {
 export enum LockErrorCode {
     /** The sender does not have the required lock controller capability. */
     MISSING_CAPABILITY = 'MISSING_CAPABILITY',
+    /** The SDK cannot validate the lock's configuration. */
+    UNSUPPORTED_CONFIGURATION = 'UNSUPPORTED_CONFIGURATION',
     /** The lock has expired. */
     LOCK_EXPIRED = 'LOCK_EXPIRED',
     /** The sender or source account does not have enough balance for the operation. */
@@ -73,6 +82,15 @@ export class MissingCapabilityError extends LockError {
         public readonly lockId: LockId.Type
     ) {
         super(`Account ${sender.address} does not have the '${capability}' capability for lock ${lockId}.`);
+    }
+}
+
+/** Error thrown when validation requires interpreting an unsupported version, variant or capability. */
+export class UnsupportedConfigurationError extends LockError {
+    public readonly code = LockErrorCode.UNSUPPORTED_CONFIGURATION;
+
+    constructor(public readonly lockId: LockId.Type) {
+        super(`Lock ${lockId} uses a configuration not supported by SDK validation.`);
     }
 }
 
@@ -233,7 +251,7 @@ class LockCreateProposal {
     public constructor(
         private readonly grpc: ConcordiumGRPCClient,
         private readonly sender: AccountAddress.Type,
-        private readonly config: LockConfig.Type,
+        private readonly config: LockCreateConfig.Type,
         private readonly creationOrder: bigint | number = 0n
     ) {}
 
@@ -282,12 +300,13 @@ class LockCreateProposal {
     }
 
     /**
-     * Add a lockCancel operation to the proposal.
+     * Add cancellation with an explicit non-negative token-amount reference count, including zero.
+     * Counts must reflect earlier operations and possible state changes before execution.
      *
      * @returns This proposal.
      */
-    public cancel(): this {
-        this.subsequent.push({ [OperationType.LockCancel]: {} });
+    public cancel(balanceReferences: bigint): this {
+        this.subsequent.push({ [OperationType.LockCancel]: { balanceReferences } });
         return this;
     }
 
@@ -298,17 +317,16 @@ class LockCreateProposal {
      * nonce that will be used for the submitted transaction.
      *
      * @param nonce Optional explicit nonce to use when deriving the predicted lock id. When omitted, the next account nonce is queried from chain.
-     * @returns The TokenUpdate payload containing the `lockCreate` operation and any subsequent lock operations.
+     * @returns Encoded operations and required supplemental energy for transaction construction.
      */
-    public async payload(nonce?: SequenceNumber.Type): Promise<Payload.TokenUpdate> {
+    public async payload(nonce?: SequenceNumber.Type): Promise<Payload.TokenUpdate & UnscopedTokenUpdateInput> {
         const { accountIndex, accountNonce } = await this.grpc.getAccountInfo(this.sender);
         const { value: nextNonce } = nonce ?? accountNonce;
         const lockId = LockId.create(accountIndex, nextNonce, BigInt(this.creationOrder));
-        const payload = createTokenUpdatePayload({
+        const input = createTokenUpdateInput({
             operations: [{ [OperationType.LockCreate]: this.config }, ...bindLockId(lockId, this.subsequent)],
         });
-
-        return Payload.tokenUpdate(payload);
+        return { ...Payload.tokenUpdate(input), ...input };
     }
 
     /**
@@ -368,7 +386,7 @@ export type ReleaseDetails = Omit<LockRelease, 'lock' | 'source'> & {
 
 /** Lock operations that can be composed after a lockCreate operation before the lock id is known on chain. */
 export type SubsequentOperation =
-    | { [OperationType.LockCancel]: Omit<LockCancel, 'lock'> }
+    | { [OperationType.LockCancel]: Omit<LockCancelInput, 'lock'> }
     | { [OperationType.LockFund]: Omit<LockFund, 'lock'> }
     | { [OperationType.LockSend]: Omit<LockSend, 'lock'> }
     | { [OperationType.LockRelease]: Omit<LockRelease, 'lock'> };
@@ -407,7 +425,7 @@ export function fromCbor(grpc: ConcordiumGRPCClient, lockInfo: Cbor.Type): Lock 
     return new Lock(grpc, Cbor.decode(lockInfo, 'LockInfo'));
 }
 
-function bindLockId(lockId: LockId.Type, operations: SubsequentOperation | SubsequentOperation[]): Operation[] {
+function bindLockId(lockId: LockId.Type, operations: SubsequentOperation | SubsequentOperation[]): OperationInput[] {
     return [operations].flat().map((operation) => {
         const [type] = Object.keys(operation) as [keyof SubsequentOperation];
         const details = operation[type] as object;
@@ -416,7 +434,7 @@ function bindLockId(lockId: LockId.Type, operations: SubsequentOperation | Subse
                 ...details,
                 lock: lockId,
             },
-        } as Operation;
+        } as OperationInput;
     });
 }
 
@@ -436,7 +454,7 @@ async function resolveTransactionHeader(
 async function submitPayload(
     grpc: ConcordiumGRPCClient,
     header: Transaction.Metadata,
-    payload: TokenUpdatePayload | Payload.TokenUpdate,
+    payload: TokenUpdateInput,
     signer: AccountSigner
 ): Promise<TransactionHash.Type> {
     const transaction = Transaction.tokenUpdate(payload)
@@ -452,7 +470,7 @@ async function submitPayload(
  *
  * @param lock The lock client whose gRPC client is used for submission.
  * @param sender The sender account that submits the transaction.
- * @param operations The operation or operations to encode into the TokenUpdate payload.
+ * @param operations The operation inputs to send.
  * @param signer The signer used to sign the transaction.
  * @param metadata Optional transaction metadata such as expiry and nonce.
  * @returns The hash of the submitted transaction.
@@ -460,12 +478,12 @@ async function submitPayload(
 export async function sendOperations(
     lock: Lock,
     sender: AccountAddress.Type,
-    operations: Operation | Operation[],
+    operations: OperationInput | OperationInput[],
     signer: AccountSigner,
     metadata: LockUpdateMetadata = {}
 ): Promise<TransactionHash.Type> {
     const header = await resolveTransactionHeader(lock.grpc, sender, metadata);
-    const payload = createTokenUpdatePayload({ operations: operations });
+    const payload = createTokenUpdateInput({ operations: operations });
     return submitPayload(lock.grpc, header, payload, signer);
 }
 
@@ -480,7 +498,7 @@ export async function sendOperations(
 export function create(
     grpc: ConcordiumGRPCClient,
     sender: AccountAddress.Type,
-    config: LockConfig.Type
+    config: LockCreateConfig.Type
 ): CreateProposal {
     return new LockCreateProposal(grpc, sender, config);
 }
@@ -489,68 +507,49 @@ function isLockCreatedEvent(event: { tag: TransactionEventTag }): event is LockC
     return event.tag === TransactionEventTag.LockCreated;
 }
 
-function simpleV0Config(lock: Lock): LockConfig.SimpleV0 | undefined {
-    return lock.info.config[LockConfig.Variant.SimpleV0];
-}
-
-function isExpired(lock: Lock): boolean {
-    const config = simpleV0Config(lock);
-    return config !== undefined && config.expiry.expiry.expiryEpochSeconds * 1000n <= BigInt(Date.now());
-}
-
-function hasCapability(lock: Lock, sender: AccountAddress.Type, capability: LockConfig.SimpleV0Capability): boolean {
-    const simpleV0 = simpleV0Config(lock);
-    if (simpleV0 === undefined) {
-        return true;
-    }
-
-    return simpleV0.grants.some(
-        (grant) => grant.account.address.address === sender.address && grant.roles.includes(capability)
-    );
-}
-
-function allowsToken(lock: Lock, token: TokenId.Type): boolean {
-    const simpleV0 = simpleV0Config(lock);
-    if (simpleV0 === undefined) {
-        return true;
-    }
-
-    return simpleV0.tokens.some((configured) => configured.value === token.value);
-}
-
 function lockedAmountOf(lock: Lock, source: AccountAddress.Type, token: TokenId.Type): TokenAmount.Type | undefined {
     return lock.info.funds
         .find((fund) => fund.account.address.address === source.address)
         ?.amounts.find((amount) => amount.token.value === token.value)?.amount;
 }
 
-function validateCapability(lock: Lock, sender: AccountAddress.Type, capability: LockConfig.SimpleV0Capability): true {
-    if (isExpired(lock)) {
-        throw new LockExpiredError(lock.info.lock);
+function validateCapability(
+    lock: Lock,
+    sender: AccountAddress.Type,
+    capability: LockConfig.SimpleV0Capability
+): LockConfig.V0 {
+    const { config, lock: lockId } = lock.info;
+    if (!LockConfig.isKnown(config)) throw new UnsupportedConfigurationError(lockId);
+
+    const expired = config.expiry.expiry.expiryEpochSeconds * 1000n < BigInt(Date.now());
+    if (expired && capability === LockConfig.SimpleV0Capability.Cancel) return config;
+
+    const supportedCapabilities: readonly string[] = Object.values(LockConfig.SimpleV0Capability);
+    if (
+        config.variant !== LockConfig.Variant.SimpleV0 ||
+        config.roles.some(({ roles }) => roles.some((role) => !supportedCapabilities.includes(role)))
+    ) {
+        throw new UnsupportedConfigurationError(lockId);
     }
-    if (!hasCapability(lock, sender, capability)) {
-        throw new MissingCapabilityError(sender, capability, lock.info.lock);
+    if (expired) throw new LockExpiredError(lockId);
+    if (
+        !config.roles.some(
+            ({ account, roles }) => account.address.address === sender.address && roles.includes(capability)
+        )
+    ) {
+        throw new MissingCapabilityError(sender, capability, lockId);
     }
-    return true;
+    return config;
 }
 
 /**
- * Check whether the sender can cancel the lock.
+ * Check whether the sender can cancel the lock. An expired v0 lock can be cancelled without checking permissions.
  *
- * @param lock The lock to validate against.
- * @param sender The sender account to validate.
- * @returns `true` if the sender can cancel the lock.
- * @throws {MissingCapabilityError} If the sender does not have the `cancel` capability for a `simpleV0` lock controller.
- *
- * For unknown lock configuration variants, the capability check is skipped.
+ * @throws {UnsupportedConfigurationError} If validation requires interpreting an unsupported configuration.
+ * @throws {MissingCapabilityError} If the sender lacks `cancel` and the lock has not expired.
  */
 export function validateCancel(lock: Lock, sender: AccountAddress.Type): true {
-    if (isExpired(lock)) {
-        return true;
-    }
-    if (!hasCapability(lock, sender, LockConfig.SimpleV0Capability.Cancel)) {
-        throw new MissingCapabilityError(sender, LockConfig.SimpleV0Capability.Cancel, lock.info.lock);
-    }
+    validateCapability(lock, sender, LockConfig.SimpleV0Capability.Cancel);
     return true;
 }
 
@@ -565,13 +564,12 @@ export function validateCancel(lock: Lock, sender: AccountAddress.Type): true {
  * @throws {MissingCapabilityError} If the sender does not have the `fund` capability for a `simpleV0` lock controller.
  * @throws {TokenNotAllowedError} If the token is not configured on a `simpleV0` lock controller.
  * @throws {InsufficientFundsError} If the sender does not have enough available balance of the token.
- *
- * For unknown lock configuration variants, the capability and configured-token checks are skipped.
+ * @throws {UnsupportedConfigurationError} If the lock configuration is not supported by SDK validation.
  */
 export async function validateFund(lock: Lock, sender: AccountAddress.Type, details: FundDetails): Promise<true> {
-    validateCapability(lock, sender, LockConfig.SimpleV0Capability.Fund);
+    const { tokens } = validateCapability(lock, sender, LockConfig.SimpleV0Capability.Fund);
 
-    if (!allowsToken(lock, details.token)) {
+    if (!tokens.some((token) => token.value === details.token.value)) {
         throw new TokenNotAllowedError(details.token, lock.info.lock);
     }
 
@@ -595,17 +593,12 @@ export async function validateFund(lock: Lock, sender: AccountAddress.Type, deta
  * @throws {MissingCapabilityError} If the sender does not have the `send` capability for a `simpleV0` lock controller.
  * @throws {RecipientNotAllowedError} If the recipient is not configured on the lock.
  * @throws {InsufficientFundsError} If the source account does not have enough of the token locked in the lock.
- *
- * For unknown lock configuration variants, the capability check is skipped.
+ * @throws {UnsupportedConfigurationError} If the lock configuration is not supported by SDK validation.
  */
 export function validateSend(lock: Lock, sender: AccountAddress.Type, details: SendDetails): true {
-    validateCapability(lock, sender, LockConfig.SimpleV0Capability.Send);
-
-    const recipients = simpleV0Config(lock)?.recipients;
+    const { recipients } = validateCapability(lock, sender, LockConfig.SimpleV0Capability.Send);
     const recipientAllowed =
-        recipients === 'any' ||
-        (Array.isArray(recipients) &&
-            recipients.some((recipient) => recipient.address.address === details.recipient.address));
+        recipients === 'any' || recipients.some((recipient) => recipient.address.address === details.recipient.address);
     if (!recipientAllowed) {
         throw new RecipientNotAllowedError(details.recipient, lock.info.lock);
     }
@@ -627,8 +620,7 @@ export function validateSend(lock: Lock, sender: AccountAddress.Type, details: S
  * @throws {LockExpiredError} If the lock has expired.
  * @throws {MissingCapabilityError} If the sender does not have the `release` capability for a `simpleV0` lock controller.
  * @throws {InsufficientFundsError} If the source account does not have enough of the token locked in the lock.
- *
- * For unknown lock configuration variants, the capability check is skipped.
+ * @throws {UnsupportedConfigurationError} If the lock configuration is not supported by SDK validation.
  */
 export function validateRelease(lock: Lock, sender: AccountAddress.Type, details: ReleaseDetails): true {
     validateCapability(lock, sender, LockConfig.SimpleV0Capability.Release);
@@ -641,6 +633,11 @@ export function validateRelease(lock: Lock, sender: AccountAddress.Type, details
     return true;
 }
 
+/** Count token-amount entries in the supplied snapshot, without refreshing or counting accounts or quantities. */
+export function getBalanceReferences(lock: Type): bigint {
+    return lock.info.funds.reduce((count, fund) => count + BigInt(fund.amounts.length), 0n);
+}
+
 /**
  * Cancel a lock.
  *
@@ -650,7 +647,8 @@ export function validateRelease(lock: Lock, sender: AccountAddress.Type, details
  * @param metadata Optional transaction metadata such as expiry and nonce.
  * @param options Optional validation behavior.
  * @returns The hash of the submitted transaction.
- * @throws {MissingCapabilityError} If `options.validate` is `true` and the sender does not have the `cancel` capability.
+ * @throws {MissingCapabilityError} If validation is enabled, the lock has not expired, and the sender lacks `cancel`.
+ * @throws {UnsupportedConfigurationError} If validation is enabled and requires interpreting an unsupported configuration.
  */
 export async function cancel(
     lock: Lock,
@@ -659,11 +657,18 @@ export async function cancel(
     metadata?: LockUpdateMetadata,
     { validate = false }: LockOperationOptions = {}
 ): Promise<TransactionHash.Type> {
+    await lock.refresh();
     if (validate) {
         validateCancel(lock, sender);
     }
-
-    return sendOperations(lock, sender, { [OperationType.LockCancel]: { lock: lock.info.lock } }, signer, metadata);
+    const balanceReferences = getBalanceReferences(lock);
+    return sendOperations(
+        lock,
+        sender,
+        { [OperationType.LockCancel]: { lock: lock.info.lock, balanceReferences } },
+        signer,
+        metadata
+    );
 }
 
 /**
@@ -680,6 +685,7 @@ export async function cancel(
  * @throws {MissingCapabilityError} If `options.validate` is `true` and the sender does not have the `fund` capability.
  * @throws {TokenNotAllowedError} If `options.validate` is `true` and the token is not configured on the lock.
  * @throws {InsufficientFundsError} If `options.validate` is `true` and the sender does not have enough available balance of the token.
+ * @throws {UnsupportedConfigurationError} If validation is enabled and the configuration is unsupported.
  */
 export async function fund(
     lock: Lock,
@@ -716,6 +722,7 @@ export async function fund(
  * @throws {MissingCapabilityError} If `options.validate` is `true` and the sender does not have the `send` capability.
  * @throws {RecipientNotAllowedError} If `options.validate` is `true` and the recipient is not configured on the lock.
  * @throws {InsufficientFundsError} If `options.validate` is `true` and the source account does not have enough of the token locked in the lock.
+ * @throws {UnsupportedConfigurationError} If validation is enabled and the configuration is unsupported.
  */
 export async function send(
     lock: Lock,
@@ -759,6 +766,7 @@ export async function send(
  * @throws {LockExpiredError} If `options.validate` is `true` and the lock has expired.
  * @throws {MissingCapabilityError} If `options.validate` is `true` and the sender does not have the `release` capability.
  * @throws {InsufficientFundsError} If `options.validate` is `true` and the source account does not have enough of the token locked in the lock.
+ * @throws {UnsupportedConfigurationError} If validation is enabled and the configuration is unsupported.
  */
 export async function releaseFunds(
     lock: Lock,

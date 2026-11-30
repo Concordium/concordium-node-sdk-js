@@ -5,15 +5,17 @@ import {
     Cbor,
     CborAccountAddress,
     CborEpoch,
-    LockConfig,
+    LockCreateConfig,
     LockId,
     LockMetadata,
+    OperationInput,
     OperationType,
     TokenAdminRole,
     TokenAmount,
     TokenId,
     TokenOperationType,
     createTokenOperationWithId,
+    createTokenUpdateInput,
     createTokenUpdatePayload,
     decodeOperation,
     decodeOperations,
@@ -23,6 +25,7 @@ import {
 import {
     AccountAddress,
     AccountTransactionType,
+    Energy,
     TokenUpdateHandler,
     TransactionKindString,
     serializeAccountTransactionPayload,
@@ -36,20 +39,16 @@ describe('PLT Operation', () => {
     const amount = TokenAmount.create(500n, 2);
     const lock = LockId.create(1n, 2n, 3n);
     const account = CborAccountAddress.fromAccountAddress(AccountAddress.fromBuffer(new Uint8Array(32).fill(0x15)));
-    const lockConfig = LockConfig.simpleV0(
+    const lockConfig = LockCreateConfig.simpleV0(
+        [account],
         [account],
         CborEpoch.fromEpochSeconds(10n),
-        [
-            {
-                account,
-                roles: [LockConfig.SimpleV0Capability.Fund, LockConfig.SimpleV0Capability.Send],
-            },
-        ],
+        [{ account, roles: [LockCreateConfig.SimpleV0Capability.Send] }],
         [token]
     );
     const metadataChecksum = new Uint8Array(32).fill(1);
 
-    it.each([
+    const encodingFixtures = [
         [
             'transfer',
             createTokenOperationWithId(token, { [TokenOperationType.Transfer]: { amount, recipient: account } }),
@@ -122,7 +121,7 @@ describe('PLT Operation', () => {
         [
             'lockCreate',
             { [OperationType.LockCreate]: lockConfig },
-            '81a16a6c6f636b437265617465a16873696d706c655630a466657870697279c10a666772616e747381a265726f6c6573826466756e646473656e64676163636f756e74d99d73a201d99d71a101190397035820151515151515151515151515151515151515151515151515151515151515151566746f6b656e73816674546f6b656e6a726563697069656e747381d99d73a201d99d71a1011903970358201515151515151515151515151515151515151515151515151515151515151515',
+            '81a16a6c6f636b437265617465a16873696d706c655630a565726f6c657381a265726f6c6573816473656e64676163636f756e74d99d73a201d99d71a101190397035820151515151515151515151515151515151515151515151515151515151515151566657870697279c10a66746f6b656e73816674546f6b656e67686f6c6465727381d99d73a201d99d71a10119039703582015151515151515151515151515151515151515151515151515151515151515156a726563697069656e747381d99d73a201d99d71a1011903970358201515151515151515151515151515151515151515151515151515151515151515',
         ],
         [
             'lockCancel',
@@ -144,10 +143,24 @@ describe('PLT Operation', () => {
             { [OperationType.LockRelease]: { token, lock, source: account, amount } },
             '81a16b6c6f636b52656c65617365a4646c6f636bd99fd88301020365746f6b656e6674546f6b656e66616d6f756e74c482211901f466736f75726365d99d73a201d99d71a1011903970358201515151515151515151515151515151515151515151515151515151515151515',
         ],
-    ])('encodes %s unscoped token update operation', (_name, operation, expected) => {
+    ] as const;
+
+    it.each(encodingFixtures)('encodes %s unscoped token update operation', (_name, operation, expected) => {
         expect(encodeOperations(operation).toString()).toBe(expected);
         expect(decodeOperations(Cbor.fromHexString(expected))).toEqual([operation]);
     });
+
+    it.each(encodingFixtures)(
+        'strips construction-only fields from %s in both encoders',
+        (_name, operation, expected) => {
+            const [key] = Object.keys(operation);
+            const enriched = {
+                [key]: { ...Object.values(operation)[0], balanceReferences: 2n, extra: true },
+            } as OperationInput;
+            expect(encodeOperations(enriched).toString()).toBe(expected);
+            expect(createTokenUpdateInput({ operations: enriched }).operations.toString()).toBe(expected);
+        }
+    );
 
     it('encodes lockCreate metadata as raw CBOR bytes', () => {
         const metadata = LockMetadata.encode({ name: 'Metadata lock', issuer: 'Concordium' });
@@ -155,9 +168,9 @@ describe('PLT Operation', () => {
             [OperationType.LockCreate]: { simpleV0: { ...lockConfig.simpleV0, metadata } },
         });
 
-        expect(operations.toString()).toBe(
-            '81a16a6c6f636b437265617465a16873696d706c655630a566657870697279c10a666772616e747381a265726f6c6573826466756e646473656e64676163636f756e74d99d73a201d99d71a101190397035820151515151515151515151515151515151515151515151515151515151515151566746f6b656e73816674546f6b656e686d657461646174615826a2646e616d656d4d65746164617461206c6f636b666973737565726a436f6e636f726469756d6a726563697069656e747381d99d73a201d99d71a1011903970358201515151515151515151515151515151515151515151515151515151515151515'
-        );
+        expect(decodeOperations(operations)).toEqual([
+            { lockCreate: { simpleV0: { ...lockConfig.simpleV0, metadata } } },
+        ]);
     });
 
     it('encodes lockCreate and lockCancel unscoped operations', () => {
@@ -227,7 +240,7 @@ describe('PLT Operation', () => {
     });
 
     it('adds operation costs for Unscoped TokenUpdate operations', () => {
-        const payload = createTokenUpdatePayload({
+        const payload = createTokenUpdateInput({
             operations: [
                 createTokenOperationWithId(token, {
                     [TokenOperationType.Transfer]: {
@@ -236,14 +249,99 @@ describe('PLT Operation', () => {
                     },
                 }),
                 { [OperationType.LockCreate]: lockConfig },
-                { [OperationType.LockCancel]: { lock } },
+                { [OperationType.LockCancel]: { lock, balanceReferences: 3n } },
                 { [OperationType.LockFund]: { token, lock, amount } },
                 { [OperationType.LockSend]: { token, lock, source: account, amount, recipient: account } },
                 { [OperationType.LockRelease]: { token, lock, source: account, amount } },
             ],
         });
 
-        expect(new TokenUpdateHandler().getBaseEnergyCost(payload)).toBe(850n);
+        expect(new TokenUpdateHandler().getBaseEnergyCost(payload)).toBe(3360n);
+    });
+
+    it('calculates independent cancellation supplements and keeps their wire bytes unchanged', () => {
+        const operations = [0n, 2n, 3n].map((balanceReferences) => ({ lockCancel: { lock, balanceReferences } }));
+        const input = createTokenUpdateInput({ operations });
+        expect(input.additionalEnergy.value).toBe(2500n);
+        expect(Object.keys(input).sort()).toEqual(['additionalEnergy', 'operations', 'variant']);
+        expect(new TokenUpdateHandler().getBaseEnergyCost(input)).toBe(3100n);
+        for (const operation of operations) {
+            const cancellation = createTokenUpdateInput({ operations: operation });
+            expect(new TokenUpdateHandler().getBaseEnergyCost(cancellation)).toBe(
+                400n + 500n * operation.lockCancel.balanceReferences
+            );
+            expect(createTokenUpdateInput({ operations: operation }).operations).toEqual(
+                encodeOperations({ lockCancel: { lock } })
+            );
+        }
+        expect(() => createTokenUpdateInput({ operations: { lockCancel: { lock, balanceReferences: -1n } } })).toThrow(
+            /balanceReferences/
+        );
+    });
+
+    describe('lock creation input compatibility', () => {
+        // The inner simpleV0 bytes are the fixed concordium-base lock_config.rs creation fixture.
+        const fixture =
+            '81a16a6c6f636b437265617465a16873696d706c655630a565726f6c657381a265726f6c6573816473656e64676163636f756e74d99d73a201d99d71a1011903970358200102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f2066657870697279c11a6b93277066746f6b656e738162745467686f6c6465727381d99d73a201d99d71a1011903970358200102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f206a726563697069656e747363616e79';
+        const holder = CborAccountAddress.fromAccountAddress(
+            AccountAddress.fromBuffer(Uint8Array.from({ length: 32 }, (_, i) => i + 1))
+        );
+        const creation = {
+            simpleV0: {
+                recipients: 'any' as const,
+                holders: [holder],
+                expiry: CborEpoch.fromEpochSeconds(1804806000n),
+                roles: [{ account: holder, roles: [LockCreateConfig.SimpleV0Capability.Send] }],
+                tokens: [TokenId.fromString('tT')],
+            },
+        };
+        const operation = { lockCreate: creation };
+
+        it('decodes the pinned Rust creation fixture through the public operation codec', () => {
+            expect(decodeOperations(Cbor.fromHexString(fixture))).toMatchObject([operation]);
+        });
+
+        it('encodes the pinned Rust creation fixture through the public operation codec', () => {
+            expect(encodeOperations(operation).toString()).toBe(fixture);
+        });
+
+        it('round-trips opaque metadata bytes', () => {
+            const metadata = Uint8Array.from([0xff, 0x00, 0x81]);
+            const withMetadata = { lockCreate: { simpleV0: { ...creation.simpleV0, metadata } } };
+            const encoded = encodeOperations(withMetadata);
+            expect(decodeOperations(encoded)).toMatchObject([withMetadata]);
+        });
+
+        it('rejects an unknown explicit capability on decoding', () => {
+            const simpleV0 = {
+                ...creation.simpleV0,
+                tokens: ['tT'],
+                roles: [{ account: holder, roles: ['unknown'] }],
+            };
+            expect(() => decodeOperation(Cbor.encode({ lockCreate: { simpleV0 } }))).toThrow(/capabilities/);
+        });
+
+        it('prices distinct aliased holders, role accounts and case-insensitive tokens', () => {
+            const alias = CborAccountAddress.fromAccountAddress(AccountAddress.getAlias(holder.address, 1));
+            const other = CborAccountAddress.fromAccountAddress(AccountAddress.fromBuffer(new Uint8Array(32).fill(7)));
+            const recipient = CborAccountAddress.fromAccountAddress(
+                AccountAddress.fromBuffer(new Uint8Array(32).fill(8))
+            );
+            const simpleV0 = {
+                ...creation.simpleV0,
+                holders: [holder, alias],
+                roles: [
+                    { account: alias, roles: [LockCreateConfig.SimpleV0Capability.Send] },
+                    { account: other, roles: [LockCreateConfig.SimpleV0Capability.Cancel] },
+                ],
+                recipients: [recipient],
+                tokens: [TokenId.fromString('ABC'), TokenId.fromString('abc')],
+            };
+            const input = createTokenUpdateInput({
+                operations: { lockCreate: { simpleV0 } },
+            });
+            expect(new TokenUpdateHandler().getBaseEnergyCost(input)).toBe(300n + 620n);
+        });
     });
 
     it('does not change TokenUpdate transaction type value', () => {
@@ -269,6 +367,7 @@ describe('PLT Operation', () => {
         expect(
             new TokenUpdateHandler().getBaseEnergyCost({
                 variant: 'unscoped',
+                additionalEnergy: Energy.create(0n),
                 operations: Cbor.encode([{ token: {} }]),
             })
         ).toBe(300n);
@@ -302,7 +401,7 @@ describe('PLT Operation', () => {
     });
 
     it('supports empty operations with the empty-ID envelope and base energy cost', () => {
-        const payload = createTokenUpdatePayload({ operations: [] });
+        const payload = createTokenUpdateInput({ operations: [] });
         expect(Payload.serialize(Payload.tokenUpdate(payload))).toEqual(
             Uint8Array.from(Buffer.from('1b000000000180', 'hex'))
         );

@@ -189,8 +189,7 @@ export function calculateEnergyCost(
  * @returns the sha256 hash of the serialized block item kind, signatures, header, type and payload
  */
 export function getAccountTransactionHash(transaction: AccountTransactionV0): Uint8Array {
-    const serializedAccountTransaction = serialize(transaction);
-    return Uint8Array.from(sha256([serializedAccountTransaction]));
+    return Uint8Array.from(sha256([serializeBlockItem(transaction)]));
 }
 
 /**

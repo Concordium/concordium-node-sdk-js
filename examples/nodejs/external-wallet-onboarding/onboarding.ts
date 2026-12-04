@@ -228,7 +228,9 @@ async function run(): Promise<void> {
     if (!consumeBody.ok || !consumeBody.issuanceDecision) {
         throw new Error(`Handoff consumption failed: HTTP ${consumeRes.status}`);
     }
-    console.log(`[3/5] Verified and consumed external wallet handoff (decision=${consumeBody.issuanceDecision.decisionId}).`);
+    console.log(
+        `[3/5] Verified and consumed external wallet handoff (decision=${consumeBody.issuanceDecision.decisionId}).`
+    );
 
     // Step 4 & 5: If an issued IdentityObjectV1 file is provided (from the local test IDP),
     // deploy the ordinary account credential and confirm finalized readback on-chain.

@@ -1,4 +1,4 @@
-import * as wasm from '@concordium/rust-bindings/wallet';
+import wasm from '@concordium/rust-bindings/uniffi/wallet';
 import { Buffer } from 'buffer/index.js';
 import JSONBig from 'json-bigint';
 
@@ -112,7 +112,7 @@ function requestContextToJSON(context: Context): ContextJSON {
     };
 }
 
-type RequestAnchorInput = {
+export type RequestAnchorInput = {
     context: ContextJSON;
     subjectClaims: SubjectClaims[];
     publicInfo?: Record<string, HexString>;

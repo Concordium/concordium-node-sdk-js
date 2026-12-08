@@ -1,4 +1,4 @@
-import * as wasm from '@concordium/rust-bindings/wallet';
+import wasm from '@concordium/rust-bindings/uniffi/wallet';
 
 import { deserializeUint8 } from '../deserialization.js';
 import { Cursor } from '../deserializationHelpers.js';

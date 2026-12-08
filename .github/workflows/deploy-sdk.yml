@@ -22,8 +22,7 @@ concurrency:
 
 env:
   NODE_VERSION: 24.13.1
-  RUST_VERSION: 1.85
-  WASM_PACK_VERSION: 0.13.1
+  RUST_VERSION: '1.89'
 
 jobs:
   build:
@@ -40,8 +39,7 @@ jobs:
 
       - name: Install rust
         run: |
-          rustup default ${{ env.RUST_VERSION }}
-          cargo +stable install wasm-pack@${{ env.WASM_PACK_VERSION }}
+          rustup toolchain install ${{ env.RUST_VERSION }} --profile minimal --target wasm32-unknown-unknown
 
       - uses: Swatinem/rust-cache@v2
         with:
@@ -90,6 +88,7 @@ jobs:
             packages/sdk/lib
             packages/sdk/src
             packages/sdk/package.json
+            packages/sdk/react-native.js
             packages/sdk/README.md
 
       - name: Store typedoc
@@ -144,9 +143,13 @@ jobs:
           cache: yarn
           registry-url: 'https://registry.npmjs.org'
 
-      - name: Publish to NPM
+      - name: Pack and verify the npm release
         run: |
           yarn workspace @concordium/web-sdk pack --out ../../web-sdk.tgz
+          node packages/react-native/scripts/verify-package.mjs sdk web-sdk.tgz
+
+      - name: Publish to NPM
+        run: |
           NPM_AUTH_TOKEN="" npm publish ./web-sdk.tgz --tag ${{ steps.determine_npm_tag.outputs.npm_tag }} --access public --provenance
 
       - name: Create a GitHub release

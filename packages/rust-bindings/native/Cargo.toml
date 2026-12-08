@@ -1,0 +1,29 @@
+[package]
+name = "concordium_native"
+version = "0.1.0"
+edition.workspace = true
+authors.workspace = true
+publish = false
+rust-version = "1.89"
+
+[lib]
+crate-type = ["lib", "staticlib", "cdylib"]
+
+[features]
+default = ["wallet"]
+wallet = ["dep:concordium_base", "dep:key_derivation", "dep:wallet_library", "dep:getrandom", "dep:hex",
+          "dep:serde_json", "dep:serde", "dep:anyhow", "dep:concordium_rust_bindings_wallet"]
+
+[dependencies]
+concordium_base = { workspace = true, optional = true }
+key_derivation = { workspace = true, optional = true }
+wallet_library = { workspace = true, optional = true }
+getrandom = { version = "0.2", optional = true }
+hex = { workspace = true, optional = true }
+serde_json = { workspace = true, optional = true }
+thiserror = "2"
+uniffi = "=0.29.3"
+anyhow = { workspace = true, optional = true }
+serde = { workspace = true, optional = true }
+concordium_rust_bindings_wallet = { path = "../packages/wallet", optional = true }
+concordium_rust_bindings_dapp = { path = "../packages/dapp" }

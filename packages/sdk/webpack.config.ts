@@ -6,13 +6,12 @@ import webpack from 'webpack';
 
 const __dirname = url.fileURLToPath(new URL('.', import.meta.url));
 
-function configFor(target: 'web' | 'node' | 'react-native'): webpack.Configuration {
-    const t = target === 'react-native' ? 'web' : target;
+function configFor(target: 'web' | 'node'): webpack.Configuration {
     const entry = resolve(__dirname, './src/index.ts');
 
     const config: webpack.Configuration = {
         mode: 'production',
-        target: t,
+        target,
         cache: {
             type: 'filesystem',
             cacheDirectory: resolve(__dirname, '.webpack-cache'),
@@ -36,8 +35,6 @@ function configFor(target: 'web' | 'node' | 'react-native'): webpack.Configurati
             },
         },
         module: {
-            // Don't parse the rust-bindings UMD bundles - they are self-contained with WASM initialization
-            noParse: /rust-bindings\/lib\/.*\/umd\/index\.min\.js$/,
             rules: [
                 {
                     test: /\.tsx?$/,
@@ -63,14 +60,13 @@ function configFor(target: 'web' | 'node' | 'react-native'): webpack.Configurati
     };
 
     if (target === 'node') {
+        // The Node bindings read their WASM files relative to the installed package.
+        config.externals = [/^@concordium\/rust-bindings\/uniffi\//];
+        config.externalsType = 'commonjs';
         config.output = { ...config.output, library: { type: 'commonjs2' } }; // To support legacy versions of nodeJS.
-    }
-
-    if (target === 'react-native') {
-        config.resolve!.conditionNames = ['react-native', 'browser', 'module', 'require'];
     }
 
     return config;
 }
 
-export default [configFor('web'), configFor('node'), configFor('react-native')];
+export default [configFor('web'), configFor('node')];

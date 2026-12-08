@@ -1,4 +1,4 @@
-import * as wasm from '@concordium/rust-bindings';
+import bindings from '@concordium/rust-bindings/uniffi/dapp';
 import { Buffer } from 'buffer/index.js';
 import JSONbig from 'json-bigint';
 
@@ -18,7 +18,7 @@ export function getInitContractParameterSchema(
     contractName: ContractName.Type,
     schemaVersion?: SchemaVersion
 ): Uint8Array {
-    const parameterSchema = wasm.getInitContractParameterSchema(
+    const parameterSchema = bindings.getInitContractParameterSchema(
         Buffer.from(moduleSchema).toString('hex'),
         ContractName.toString(contractName),
         schemaVersion
@@ -39,7 +39,7 @@ export function getUpdateContractParameterSchema(
     receiveFunctionName: EntrypointName.Type,
     schemaVersion?: SchemaVersion
 ): Uint8Array {
-    const parameterSchema = wasm.getReceiveContractParameterSchema(
+    const parameterSchema = bindings.getReceiveContractParameterSchema(
         Buffer.from(moduleSchema).toString('hex'),
         ContractName.toString(contractName),
         EntrypointName.toString(receiveFunctionName),
@@ -53,7 +53,7 @@ export function getUpdateContractParameterSchema(
  * @returns JSON template of the schema
  */
 export function displayTypeSchemaTemplate(rawSchema: ArrayBuffer): string {
-    return wasm.displayTypeSchemaTemplate(Buffer.from(rawSchema).toString('hex'));
+    return bindings.displayTypeSchemaTemplate(Buffer.from(rawSchema).toString('hex'));
 }
 
 /**
@@ -72,7 +72,7 @@ export function serializeInitContractParameters(
     schemaVersion?: SchemaVersion,
     verboseErrorMessage = false
 ): Parameter.Type {
-    const serializedParameters = wasm.serializeInitContractParameters(
+    const serializedParameters = bindings.serializeInitContractParameters(
         JSONbig.stringify(parameters),
         Buffer.from(rawSchema).toString('hex'),
         ContractName.toString(contractName),
@@ -100,7 +100,7 @@ export function serializeUpdateContractParameters(
     schemaVersion?: SchemaVersion,
     verboseErrorMessage = false
 ): Parameter.Type {
-    const serializedParameters = wasm.serializeReceiveContractParameters(
+    const serializedParameters = bindings.serializeReceiveContractParameters(
         JSONbig.stringify(parameters),
         Buffer.from(rawSchema).toString('hex'),
         ContractName.toString(contractName),
@@ -124,7 +124,7 @@ export function serializeTypeValue(
     rawSchema: ArrayBuffer,
     verboseErrorMessage = false
 ): Parameter.Type {
-    const serializedValue = wasm.serializeTypeValue(
+    const serializedValue = bindings.serializeTypeValue(
         JSONbig.stringify(value),
         Buffer.from(rawSchema).toString('hex'),
         verboseErrorMessage
@@ -143,7 +143,7 @@ export function deserializeContractState(
     verboseErrorMessage = false
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
 ): any {
-    const serializedState = wasm.deserializeState(
+    const serializedState = bindings.deserializeState(
         ContractName.toString(contractName),
         Buffer.from(state).toString('hex'),
         Buffer.from(schema).toString('hex'),
@@ -177,7 +177,7 @@ export function deserializeReceiveReturnValue(
     verboseErrorMessage = false
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
 ): any {
-    const deserializedReturnValue = wasm.deserializeReceiveReturnValue(
+    const deserializedReturnValue = bindings.deserializeReceiveReturnValue(
         Buffer.from(returnValueBytes).toString('hex'),
         Buffer.from(moduleSchema).toString('hex'),
         ContractName.toString(contractName),
@@ -211,7 +211,7 @@ export function deserializeReceiveError(
     verboseErrorMessage = false
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
 ): any {
-    const deserializedError = wasm.deserializeReceiveError(
+    const deserializedError = bindings.deserializeReceiveError(
         Buffer.from(errorBytes).toString('hex'),
         Buffer.from(moduleSchema).toString('hex'),
         ContractName.toString(contractName),
@@ -242,7 +242,7 @@ export function deserializeInitError(
     verboseErrorMessage = false
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
 ): any {
-    const deserializedError = wasm.deserializeInitError(
+    const deserializedError = bindings.deserializeInitError(
         Buffer.from(errorBytes).toString('hex'),
         Buffer.from(moduleSchema).toString('hex'),
         ContractName.toString(contractName),
@@ -270,7 +270,7 @@ export function deserializeTypeValue(
     rawSchema: ArrayBuffer,
     verboseErrorMessage = false
 ): SmartContractTypeValues {
-    const deserializedValue = wasm.deserializeTypeValue(
+    const deserializedValue = bindings.deserializeTypeValue(
         Buffer.from(value).toString('hex'),
         Buffer.from(rawSchema).toString('hex'),
         verboseErrorMessage

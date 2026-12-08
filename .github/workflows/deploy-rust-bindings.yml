@@ -22,8 +22,7 @@ concurrency:
 
 env:
   NODE_VERSION: 24.13.1
-  RUST_VERSION: 1.85
-  WASM_PACK_VERSION: 0.13.1
+  RUST_VERSION: '1.89'
 
 jobs:
   build:
@@ -40,8 +39,7 @@ jobs:
 
       - name: Install rust
         run: |
-          rustup default ${{ env.RUST_VERSION }}
-          cargo +stable install wasm-pack@${{ env.WASM_PACK_VERSION }}
+          rustup toolchain install ${{ env.RUST_VERSION }} --profile minimal --target wasm32-unknown-unknown
 
       - uses: Swatinem/rust-cache@v2
         with:
@@ -63,33 +61,66 @@ jobs:
           restore-keys: |
             ${{ runner.os }}-yarn-${{ hashFiles('yarn.lock') }}
 
-      - name: Cache GRPC
-        id: cache-grpc
-        uses: actions/cache@v6
-        with:
-          path: |
-            ./packages/sdk/src/grpc-api
-          key: ${{ runner.os }}-grpc-${{ hashFiles('deps/concordium-base/concordium-grpc-api') }}
-          restore-keys: ${{ runner.os }}-grpc
-
       - name: Get dependencies
         if: steps.yarn-cache.outputs.cache-hit != 'true'
         run: yarn install --immutable
 
-      - name: Build release
-        run: yarn build:all
+      - name: Build UniFFI WASM bindings
+        run: yarn workspace @concordium/rust-bindings build:uniffi-wasm
 
       - name: Store build-release
         uses: actions/upload-artifact@v7
         with:
           name: build-release
-          path: |
-            packages/rust-bindings/lib
-            packages/rust-bindings/package.json
-            packages/rust-bindings/README.md
+          path: packages/rust-bindings/lib
+          if-no-files-found: error
+
+  build-native:
+    runs-on: macos-15
+    env:
+      ANDROID_NDK_VERSION: 27.1.12297006
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          submodules: 'recursive'
+
+      - uses: actions/setup-node@v6
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: npm
+          cache-dependency-path: packages/react-native/module/package-lock.json
+
+      - name: Install Rust and mobile targets
+        run: |
+          rustup toolchain install 1.89 --profile minimal
+          rustup target add --toolchain 1.89 \
+            aarch64-apple-ios aarch64-apple-ios-sim x86_64-apple-ios \
+            aarch64-linux-android armv7-linux-androideabi i686-linux-android x86_64-linux-android
+          cargo +1.89 install cargo-ndk --version 3.5.4 --locked
+
+      - name: Install the Android NDK
+        run: |
+          sdkmanager "ndk;$ANDROID_NDK_VERSION"
+          echo "ANDROID_NDK_HOME=$ANDROID_HOME/ndk/$ANDROID_NDK_VERSION" >> "$GITHUB_ENV"
+
+      - name: Test the native wallet bindings
+        run: cargo +1.89 test --release --locked --manifest-path packages/rust-bindings/native/Cargo.toml
+
+      - name: Build Android and iOS artifacts
+        run: |
+          node packages/react-native/scripts/build.mjs ios,android
+          tar -czf native-bindings.tgz -C packages/rust-bindings \
+            android ConcordiumNative.podspec lib/react-native \
+            react-native.js
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: native-bindings
+          path: native-bindings.tgz
+          if-no-files-found: error
 
   upload-release:
-    needs: build
+    needs: [build, build-native]
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -103,7 +134,7 @@ jobs:
 
       - name: Extract tag name
         id: get_tag
-        run: echo "::set-output name=tag::${GITHUB_REF#refs/tags/rust-bindings/}"
+        run: echo "tag=${GITHUB_REF#refs/tags/rust-bindings/}" >> "$GITHUB_OUTPUT"
 
       - name: Test that tag version matches package.json version
         run: test "${{ steps.get_tag.outputs.tag }}" = "$(jq -r ".version" packages/rust-bindings/package.json)" || exit 1
@@ -111,8 +142,25 @@ jobs:
       - name: Get build-output
         uses: actions/download-artifact@v8
         with:
-          path: packages/rust-bindings
+          path: packages/rust-bindings/lib
           name: build-release
+
+      - name: Get native artifacts
+        uses: actions/download-artifact@v8
+        with:
+          name: native-bindings
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: yarn
+          registry-url: 'https://registry.npmjs.org'
+
+      - name: Pack and verify the npm release
+        run: |
+          tar -xzf native-bindings.tgz -C packages/rust-bindings
+          yarn workspace @concordium/rust-bindings pack --out ../../rust-bindings.tgz
+          node packages/react-native/scripts/verify-package.mjs bindings rust-bindings.tgz
 
       - name: Create a GitHub release
         uses: ncipollo/release-action@v1
@@ -121,13 +169,6 @@ jobs:
           name: Rust-Bindings Release v${{ steps.get_tag.outputs.tag }}
           draft: true
 
-      - uses: actions/setup-node@v7
-        with:
-          node-version: ${{ env.NODE_VERSION }}
-          cache: yarn
-          registry-url: 'https://registry.npmjs.org'
-
       - name: Publish to NPM
         run: |
-          yarn workspace @concordium/rust-bindings pack --out ../../rust-bindings.tgz
           NPM_AUTH_TOKEN="" npm publish ./rust-bindings.tgz --access public --provenance

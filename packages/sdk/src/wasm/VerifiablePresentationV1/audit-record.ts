@@ -1,4 +1,4 @@
-import * as wasm from '@concordium/rust-bindings/wallet';
+import wasm from '@concordium/rust-bindings/uniffi/wallet';
 import { Buffer } from 'buffer/index.js';
 import _JB from 'json-bigint';
 
@@ -442,7 +442,7 @@ export type Anchor = {
     public?: Record<string, any>;
 };
 
-type VerificationAuditV1Input = {
+export type VerificationAuditV1Input = {
     record: VerificationAuditRecordV1;
     publicInfo?: Record<string, HexString>;
 };

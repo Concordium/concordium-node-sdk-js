@@ -70,68 +70,58 @@ return new ConcordiumGRPCWebClient(
 
 Like with the grpc web client, the fourth argument is additional options.
 
-## React native
+## React Native
 
-To use the SDK in a react native context, it is required to include some polyfills for functionality used in the SDK.
-The list of polyfills to be installed in the project alongside `@concordium/web-sdk` include:
+### Native wallet bindings
 
-```json
-{
-    ...
-    "dependencies": {
-        "@azure/core-asynciterator-polyfill": "...",
-        "@stardazed/streams-polyfill": "...",
-        "react-native-get-random-values": "...",
-        "react-native-polyfill-globals": "...",
-        "text-encoding": "..."
+Install `@concordium/web-sdk` in an app running React Native 0.76 or later,
+Hermes, and the New Architecture. With the Community CLI, configure the transitive
+`@concordium/rust-bindings` dependency for autolinking and Codegen. Then run
+`pod install` for iOS and rebuild your app. See the
+[React Native installation instructions](../react-native/README.md#install-in-an-app).
+
+Import from `@concordium/web-sdk/react-native` to use the native bindings with
+the default Metro configuration. The SDK bundles its own UTF-8 support for Hermes.
+The root import also exposes the synchronous APIs through the linked native module.
+
+```ts
+import { createIdentityRequest, generateSeedPhrase, seedFromPhrase } from '@concordium/web-sdk/react-native';
+import type { CryptographicParameters, IdentityRequestInput, Versioned } from '@concordium/web-sdk/react-native';
+
+type Provider = Pick<IdentityRequestInput, 'ipInfo' | 'arsInfos'>;
+
+async function getTestnetProviderParameters(providerId: number, arThreshold: number) {
+    const proxy = 'https://wallet-proxy.testnet.concordium.com';
+    const [providersResponse, globalResponse] = await Promise.all([
+        fetch(`${proxy}/v2/ip_info`),
+        fetch(`${proxy}/v0/global`),
+    ]);
+    if (!providersResponse.ok || !globalResponse.ok) {
+        throw new Error('Could not load Testnet identity parameters');
+    }
+    const providers: Provider[] = await providersResponse.json();
+    const parameters: Versioned<CryptographicParameters> = await globalResponse.json();
+    const provider = providers.find(({ ipInfo }) => ipInfo.ipIdentity === providerId);
+    if (!provider || parameters.v !== 0 || !parameters.value) {
+        throw new Error('Testnet provider or cryptographic parameters unavailable');
+    }
+    return { ipInfo: provider.ipInfo, arsInfos: provider.arsInfos, arThreshold, globalContext: parameters.value };
 }
-}
+
+const phrase = await generateSeedPhrase();
+const seed = seedFromPhrase(phrase);
+const parameters = await getTestnetProviderParameters(selectedProviderId, arThreshold);
+const request = await createIdentityRequest({ ...parameters, seed, net: 'Testnet', identityIndex: 0 });
 ```
 
-### Installation
-
-```bash
-yarn add @concordium/web-sdk react-native-polyfill-globals react-native-get-random-values text-encoding @azure/core-asynciterator-polyfill @stardazed/streams-polyfill # or npm install
-npx pod-install # if building for ios, adds native modules from dependencies to project.
-```
-
-### Building App
-
-The initial app build may take a significant amount of RAM (up to 10Gb), due to converted wasm module to js code.
-If you encounter the error `Reached heap limit Allocation failed - JavaScript heap out of memory`
-You need to increase memory limit `NODE_OPTIONS=--max-old-space-size`
-
-Example of start script in `package.json`
-
-```json
-{
-    "start": "NODE_OPTIONS=--max-old-space-size=12288 react-native start"
-}
-```
-
-### Adding polyfill to app
-
-```js
-// polyfill.js
-import '@stardazed/streams-polyfill';
-import '@azure/core-asynciterator-polyfill';
-import { polyfill as polyfillEncoding } from 'react-native-polyfill-globals/src/encoding'; // Requires peer dependency `text-encoding`
-import { polyfill as polyfillCrypto } from 'react-native-polyfill-globals/src/crypto'; // Requires peer dependency `react-native-get-random-values`
-
-polyfillEncoding();
-polyfillCrypto();
-```
-
-```js
-// index.js
-import { AppRegistry } from 'react-native';
-
-import './polyfill'; // polyfills must be added before ./App
-
-import App from './App';
-import { name as appName } from './app.json';
-
-AppRegistry.registerComponent(appName, () => App);
-```
-
-This ensures the native modules required by the SDK are present.
+`selectedProviderId` is the Testnet provider the user chooses. Set `arThreshold`
+according to your wallet's policy, between 1 and the smaller of 255 and the
+number of available anonymity revokers. Keep the wallet seed in OS-backed
+storage if the identity must survive app restarts. The provider list, verification UI, and retrieving
+the issued identity belong to the app. The native APIs use the device's
+cryptographic randomness and run request generation synchronously on the
+calling JavaScript thread, including when called through the Promise API.
+The async entrypoint also includes identity recovery, HD wallet derivation,
+credential construction and serialization, proofs, and contract schemas.
+In the React Native package condition, these APIs are also available under
+`Native`.

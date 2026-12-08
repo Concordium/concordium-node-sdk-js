@@ -1,18 +1,11 @@
-import * as wasm from '@concordium/rust-bindings/wallet';
-// self-referencing not allowed by eslint resolver
-// eslint-disable-next-line import/no-extraneous-dependencies
-import * as ed from '@concordium/web-sdk/shims/ed25519';
-import { Buffer } from 'buffer/index.js';
+import wasm from '@concordium/rust-bindings/uniffi/wallet';
 
 import { Known } from '../grpc/upward.js';
-import { sha256 } from '../hash.js';
-import { getCredentialDeploymentSignDigest } from '../serialization.js';
 import {
     ArInfo,
     AttributeKey,
     AttributesKeys,
     CdiRandomness,
-    CredentialDeploymentDetails,
     CredentialDeploymentInfo,
     CredentialDeploymentPayload,
     CredentialPublicKeys,
@@ -173,18 +166,6 @@ export function buildSignedCredentialForExistingAccount(
     return signedCredential;
 }
 
-/**
- * Derives the account address from a credential id. This is the address of the
- * account that will be created by the credential deployment transaction containing
- * this credential id.
- * @param credId the credential id from a credential deployment transaction
- * @returns the account address
- */
-export function getAccountAddress(credId: string): AccountAddress.Type {
-    const hashedCredId = sha256([Buffer.from(credId, 'hex')]);
-    return AccountAddress.fromBuffer(hashedCredId);
-}
-
 type CredentialInputCommon = {
     ipInfo: IpInfo;
     globalContext: CryptographicParameters;
@@ -343,10 +324,5 @@ export function createUnsignedCredentialForExistingAccountV1NoSeed(
     return createUnsignedCdiV1(input, address);
 }
 
-export async function signCredentialTransaction(
-    credDeployment: CredentialDeploymentDetails,
-    signingKey: HexString
-): Promise<HexString> {
-    const digest = getCredentialDeploymentSignDigest(credDeployment);
-    return Buffer.from(await ed.signAsync(digest, signingKey)).toString('hex');
-}
+export { signCredentialTransaction } from '../credentialSigning.js';
+export { getAccountAddress } from '../credentialSerialization.js';

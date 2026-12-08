@@ -90,10 +90,10 @@ npm_config_target_arch=x64 yarn
 
 ### Building for a release
 
-Note: you need rustup in order to build rust-bindings (can be installed from [rust-lang.org](https://www.rust-lang.org/tools/install))
-
-Please ensure that the rust version used is matching the one in the `pipeline.yml` under `.github/workflows` path.
-For example, at the time of writing, version is 1.73. Use the command `rustup override set 1.73` to set to a specific version.
+Install [rustup](https://www.rust-lang.org/tools/install) and the
+[UniFFI build prerequisites](./packages/rust-bindings/README.md#build-from-source).
+Use the [React Native build instructions](./packages/react-native/README.md#build-and-pack-from-source)
+to include iOS and Android artifacts.
 
 To build the project run
 
@@ -141,8 +141,8 @@ each of the packages contained in this repository.
 - Create a pull request to merge the changes into the target branch.
 - Pull and tag the merge commit for the release.
   - Tag should be `rust-bindings/x.y.z` and `sdk/x.y.z` respectively.
-- Push the tags
-- Have another code owner accept the deployment
+- Push the Rust bindings tag first and have another code owner accept the deployment.
+- Push the SDK tag after the bindings version is available on npm.
 
 ### ccd-js-gen
 

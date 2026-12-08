@@ -1,0 +1,88 @@
+use super::{wallet::parse_input, IdentityError};
+use concordium_rust_bindings_wallet::aux_functions::*;
+use wallet_library::credential::create_unsigned_credential_v1_aux;
+
+#[uniffi::export]
+pub fn generate_unsigned_credential(input: String) -> Result<String, IdentityError> {
+    generate_unsigned_credential_aux(&input).map_err(|_| IdentityError::OperationFailed)
+}
+
+#[uniffi::export]
+pub fn create_unsigned_credential_v1(input: String) -> Result<String, IdentityError> {
+    create_unsigned_credential_v1_aux(parse_input(&input)?)
+        .map_err(|_| IdentityError::OperationFailed)
+}
+
+#[uniffi::export]
+pub fn get_deployment_details(
+    signatures: Vec<String>,
+    unsigned_info: String,
+    expiry: u64,
+) -> Result<String, IdentityError> {
+    get_credential_deployment_details_aux(signatures, &unsigned_info, expiry)
+        .map_err(|_| IdentityError::OperationFailed)
+}
+
+#[uniffi::export]
+pub fn get_deployment_info(
+    signatures: Vec<String>,
+    unsigned_info: String,
+) -> Result<String, IdentityError> {
+    get_credential_deployment_info_aux(signatures, &unsigned_info)
+        .map_err(|_| IdentityError::OperationFailed)
+}
+
+#[uniffi::export]
+pub fn serialize_credential_deployment_payload(
+    signatures: Vec<String>,
+    unsigned_info: String,
+) -> Result<Vec<u8>, IdentityError> {
+    serialize_credential_deployment_payload_aux(signatures, &unsigned_info)
+        .map_err(|_| IdentityError::OperationFailed)
+}
+
+#[uniffi::export]
+pub fn deserialize_credential_deployment(serialized: String) -> Result<String, IdentityError> {
+    deserialize_credential_deployment_aux(&serialized).map_err(|_| IdentityError::OperationFailed)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use serde_json::{json, Value};
+
+    #[test]
+    fn v1_credential_matches_the_sdk_fixture_and_round_trips() {
+        let mut input: Value = serde_json::from_str(include_str!(
+            "../../../sdk/test/ci/resources/credential-input-no-seed.json"
+        ))
+        .unwrap();
+        input["blindingRandomness"] = input["sigRetrievelRandomness"].take();
+
+        let result = create_unsigned_credential_v1(input.to_string()).unwrap();
+        let result: Value = serde_json::from_str(&result).unwrap();
+        let unsigned = &result["unsignedCdi"];
+        let credential_id = "930e1e148d2a08b14ed3b5569d4768c96dbea5f540822ee38a6c52ca6c172be408ca4b78d6e2956cfad157bd02804c2c";
+        assert_eq!(unsigned["credId"], credential_id);
+
+        let unsigned = unsigned.to_string();
+        let signatures = vec!["00".repeat(64)];
+        let expiry = u64::MAX;
+        let details = get_deployment_details(signatures.clone(), unsigned.clone(), expiry).unwrap();
+        let details: Value = serde_json::from_str(&details).unwrap();
+        let serialized = hex::decode(details["serializedTransaction"].as_str().unwrap()).unwrap();
+        let payload =
+            serialize_credential_deployment_payload(signatures, unsigned.clone()).unwrap();
+        assert_eq!(payload, serialized[10..]);
+        let decoded = deserialize_credential_deployment(hex::encode(&serialized[2..])).unwrap();
+        let decoded: Value = serde_json::from_str(&decoded).unwrap();
+        assert_eq!(decoded["credential"]["contents"]["credId"], credential_id);
+        assert_eq!(decoded["messageExpiry"], json!(expiry));
+
+        input["address"] = json!("4hXCdgNTxgM7LNm8nFJEfjDhEcyjjqQnPSRyBS9QgmHKQVxKRf");
+        let existing = create_unsigned_credential_v1(input.to_string()).unwrap();
+        let existing: Value = serde_json::from_str(&existing).unwrap();
+        assert_eq!(existing["unsignedCdi"]["credId"], credential_id);
+        assert!(get_deployment_info(vec!["invalid".into()], unsigned).is_err());
+    }
+}

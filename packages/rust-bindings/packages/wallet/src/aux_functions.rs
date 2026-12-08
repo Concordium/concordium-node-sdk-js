@@ -3,15 +3,14 @@ use concordium_base::{
     base::{BakerAggregationSignKey, BakerElectionSignKey, BakerKeyPairs, BakerSignatureSignKey},
     cis4_types::IssuerKey,
     common::{
-        types::{KeyIndex, KeyPair, TransactionTime},
+        types::{KeyIndex, TransactionTime},
         *,
     },
     contracts_common::ContractAddress,
     curve_arithmetic::Pairing,
-    ed25519::SigningKey,
     id::{
-        account_holder::{create_credential, create_unsigned_credential},
-        constants::{self, ArCurve, AttributeKind},
+        account_holder::create_unsigned_credential,
+        constants::{self, AttributeKind},
         dodis_yampolskiy_prf as prf,
         id_proof_types::{Proof, ProofVersion, Statement, StatementWithContext},
         pedersen_commitment::{Randomness as PedersenRandomness, Value as PedersenValue},
@@ -24,8 +23,7 @@ use concordium_base::{
         Web3IdSigner,
     },
 };
-use concordium_rust_bindings_common::types::{HexString, JsonString};
-use either::Either::Left;
+use concordium_rust_bindings_common::types::JsonString;
 use key_derivation::{ConcordiumHdWallet, CredentialContext, Net};
 use rand::thread_rng;
 use serde::{Deserialize as SerdeDeserialize, Serialize as SerdeSerialize};
@@ -34,31 +32,33 @@ use std::{collections::BTreeMap, convert::TryInto};
 
 #[derive(SerdeSerialize, SerdeDeserialize)]
 #[serde(bound(serialize = "P: Pairing", deserialize = "P: Pairing"))]
-pub struct RandomnessWrapper<P: Pairing> {
+struct RandomnessWrapper<P: Pairing> {
     #[serde(
         rename = "randomness",
         serialize_with = "base16_encode",
         deserialize_with = "base16_decode"
     )]
-    pub randomness: SigRetrievalRandomness<P>,
+    randomness: SigRetrievalRandomness<P>,
 }
 
-fn build_key_map(keys: &[VerifyKey]) -> BTreeMap<KeyIndex, VerifyKey> {
+fn build_key_map(keys: &[VerifyKey]) -> Result<BTreeMap<KeyIndex, VerifyKey>> {
     keys.iter()
         .enumerate()
-        .map(|(index, key)| (KeyIndex(index.try_into().unwrap()), key.clone()))
+        .map(|(index, key)| Ok((KeyIndex(index.try_into()?), key.clone())))
         .collect()
 }
 
-fn build_signature_map(signatures: &[String]) -> BTreeMap<KeyIndex, AccountOwnershipSignature> {
+fn build_signature_map(
+    signatures: &[String],
+) -> Result<BTreeMap<KeyIndex, AccountOwnershipSignature>> {
     signatures
         .iter()
         .enumerate()
-        .map(|(index, key)| {
-            (
-                KeyIndex(index.try_into().unwrap()),
-                base16_decode_string(key).unwrap(),
-            )
+        .map(|(index, signature)| {
+            Ok((
+                KeyIndex(index.try_into()?),
+                base16_decode_string(signature)?,
+            ))
         })
         .collect()
 }
@@ -93,121 +93,12 @@ fn try_get<A: serde::de::DeserializeOwned>(v: &SerdeValue, fname: &str) -> Resul
     }
 }
 
-#[derive(SerdeSerialize, SerdeDeserialize)]
-pub struct CredId {
-    #[serde(
-        rename = "credId",
-        serialize_with = "base16_encode",
-        deserialize_with = "base16_decode"
-    )]
-    pub cred_id: constants::ArCurve,
-}
-
 fn get_net(net: &str) -> Result<Net> {
     Ok(match net {
         "Mainnet" => Net::Mainnet,
         "Testnet" => Net::Testnet,
         _ => bail!("Unknown net"),
     })
-}
-
-#[derive(SerdeSerialize, SerdeDeserialize)]
-#[serde(rename_all = "camelCase")]
-pub struct CredentialInput {
-    ip_info: IpInfo<constants::IpPairing>,
-    global_context: GlobalContext<constants::ArCurve>,
-    ars_infos: BTreeMap<ArIdentity, ArInfo<constants::ArCurve>>,
-    id_object: IdentityObjectV1<constants::IpPairing, constants::ArCurve, AttributeKind>,
-    revealed_attributes: Vec<AttributeTag>,
-    seed_as_hex: HexString,
-    net: String,
-    identity_index: u32,
-    cred_number: u8,
-    expiry: TransactionTime,
-}
-
-pub fn create_credential_v1_aux(input: CredentialInput) -> Result<JsonString> {
-    let seed_decoded = hex::decode(&input.seed_as_hex)?;
-    let seed: [u8; 64] = match seed_decoded.try_into() {
-        Ok(s) => s,
-        Err(_) => bail!("The provided seed {} was not 64 bytes", input.seed_as_hex),
-    };
-
-    let wallet = ConcordiumHdWallet {
-        seed,
-        net: get_net(&input.net)?,
-    };
-
-    let identity_provider_index = input.ip_info.ip_identity.0;
-
-    let prf_key: prf::SecretKey<ArCurve> =
-        wallet.get_prf_key(identity_provider_index, input.identity_index)?;
-
-    let id_cred_sec: PedersenValue<ArCurve> =
-        PedersenValue::new(wallet.get_id_cred_sec(identity_provider_index, input.identity_index)?);
-    let id_cred: IdCredentials<ArCurve> = IdCredentials { id_cred_sec };
-
-    let sig_retrievel_randomness: concordium_base::id::ps_sig::SigRetrievalRandomness<
-        constants::IpPairing,
-    > = wallet.get_blinding_randomness(identity_provider_index, input.identity_index)?;
-
-    let chi = CredentialHolderInfo::<ArCurve> { id_cred };
-    let aci = AccCredentialInfo {
-        cred_holder_info: chi,
-        prf_key,
-    };
-    let id_use_data = IdObjectUseData {
-        aci,
-        randomness: sig_retrievel_randomness,
-    };
-
-    // For now we can only create new accounts and do not support
-    // adding credentials onto existing ones. Once that is supported the address
-    // should be coming from the input data.
-    let new_or_existing = Left(input.expiry);
-
-    let cred_data = {
-        let mut keys = std::collections::BTreeMap::new();
-        let signing_key: SigningKey = wallet
-            .get_account_signing_key(
-                identity_provider_index,
-                input.identity_index,
-                u32::from(input.cred_number),
-            )?
-            .into();
-        let keypair = KeyPair::from(signing_key);
-        keys.insert(KeyIndex(0), keypair);
-
-        CredentialData {
-            keys,
-            threshold: SignatureThreshold::ONE,
-        }
-    };
-
-    let context = IpContext::new(&input.ip_info, &input.ars_infos, &input.global_context);
-
-    let policy = build_policy(&input.id_object.alist, input.revealed_attributes)?;
-
-    let credential_context = CredentialContext {
-        wallet,
-        identity_provider_index: identity_provider_index.into(),
-        identity_index: input.identity_index,
-        credential_index: input.cred_number,
-    };
-
-    let (cdi, _) = create_credential(
-        context,
-        &input.id_object,
-        &id_use_data,
-        input.cred_number,
-        policy,
-        &cred_data,
-        &credential_context,
-        &new_or_existing,
-    )?;
-
-    let cdi_json = json!(cdi);
-    Ok(cdi_json.to_string())
 }
 
 pub fn generate_unsigned_credential_aux(input: &str) -> Result<JsonString> {
@@ -227,7 +118,7 @@ pub fn generate_unsigned_credential_aux(input: &str) -> Result<JsonString> {
 
     let public_keys: Vec<VerifyKey> = try_get(&v, "publicKeys")?;
     let cred_key_info = CredentialPublicKeys {
-        keys: build_key_map(&public_keys),
+        keys: build_key_map(&public_keys)?,
         threshold: try_get(&v, "threshold")?,
     };
 
@@ -254,10 +145,7 @@ pub fn generate_unsigned_credential_aux(input: &str) -> Result<JsonString> {
 
     let context = IpContext::new(&ip_info, &ars_infos, &global_context);
 
-    let address: Option<AccountAddress> = match try_get(&v, "address") {
-        Ok(x) => Some(x),
-        Err(_) => None,
-    };
+    let address: Option<AccountAddress> = try_get(&v, "address").ok();
 
     let (unsigned_cdi, rand) = create_unsigned_credential(
         context,
@@ -293,7 +181,7 @@ fn get_credential_deployment_info(
         proofs,
     };
 
-    let signature_map = build_signature_map(&signatures);
+    let signature_map = build_signature_map(&signatures)?;
     let proof_acc_sk = AccountOwnershipProof {
         sigs: signature_map,
     };
@@ -346,14 +234,14 @@ pub fn get_credential_deployment_details_aux(
     Ok(response.to_string())
 }
 
-/// Given the bytes of a credential deployment (/AccountCredentialMessage),
-/// deserialize it and return as json.
+/// Deserialize a hex-encoded credential deployment (AccountCredentialMessage) to JSON.
 pub fn deserialize_credential_deployment_aux(input: &str) -> Result<JsonString> {
+    let bytes = hex::decode(input)?;
     let credential_message: AccountCredentialMessage<
         constants::IpPairing,
         constants::ArCurve,
         AttributeKind,
-    > = concordium_base::common::from_bytes(&mut hex::decode(input)?.as_slice())?;
+    > = concordium_base::common::from_bytes(&mut bytes.as_slice())?;
     let cdi_json = json!(credential_message);
     Ok(cdi_json.to_string())
 }
@@ -473,7 +361,7 @@ pub fn create_web3_id_proof_aux(input: Web3IdProofInput) -> Result<JsonString> {
         &input.global_context,
         input.commitment_inputs.iter().map(Into::into),
     );
-    Ok(json!(presentation.unwrap()).to_string())
+    Ok(serde_json::to_string(&presentation?)?)
 }
 
 pub fn serialize_credential_deployment_payload_aux(
@@ -490,25 +378,9 @@ pub fn serialize_credential_deployment_payload_aux(
     Ok(acc_cred_ser)
 }
 
-#[derive(SerdeSerialize, SerdeDeserialize)]
-#[serde(rename_all = "camelCase")]
-pub struct UnsignedCredentialInput {
-    ip_info: IpInfo<constants::IpPairing>,
-    global_context: GlobalContext<constants::ArCurve>,
-    ars_infos: BTreeMap<ArIdentity, ArInfo<constants::ArCurve>>,
-    id_object: IdentityObjectV1<constants::IpPairing, constants::ArCurve, AttributeKind>,
-    id_cred_sec: PedersenValue<ArCurve>,
-    prf_key: prf::SecretKey<ArCurve>,
-    sig_retrievel_randomness: String,
-    credential_public_keys: CredentialPublicKeys,
-    attribute_randomness: BTreeMap<AttributeTag, PedersenRandomness<ArCurve>>,
-    revealed_attributes: Vec<AttributeTag>,
-    cred_number: u8,
-}
-
 #[derive(SerdeSerialize)]
 #[serde(rename_all = "camelCase")]
-pub struct BakerKeys {
+struct BakerKeys {
     #[serde(flatten)]
     keys_payload: ConfigureBakerKeysPayload,
     #[serde(serialize_with = "base16_encode", rename = "electionPrivateKey")]
@@ -519,10 +391,17 @@ pub struct BakerKeys {
     aggregation_sign_key: BakerAggregationSignKey,
 }
 
-pub fn generate_baker_keys(sender: AccountAddress) -> Result<JsonString> {
+pub fn generate_baker_key_pairs(
+    sender: AccountAddress,
+) -> (BakerKeyPairs, ConfigureBakerKeysPayload) {
     let mut csprng = thread_rng();
     let keys = BakerKeyPairs::generate(&mut csprng);
     let keys_payload = ConfigureBakerKeysPayload::new(&keys, sender, &mut csprng);
+    (keys, keys_payload)
+}
+
+pub fn generate_baker_keys(sender: AccountAddress) -> Result<JsonString> {
+    let (keys, keys_payload) = generate_baker_key_pairs(sender);
     let output = BakerKeys {
         keys_payload,
         election_private_key: keys.election_sign,

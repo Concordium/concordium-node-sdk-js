@@ -1,5 +1,6 @@
 [workspace]
-members = ["packages/*"]
+members = ["packages/*", "native"]
+default-members = ["native"]
 resolver = "2"
 
 [workspace.package]
@@ -12,23 +13,13 @@ opt-level = 3
 [workspace.dependencies]
 anyhow = "1.0"
 concordium_rust_bindings_common = { path = "./packages/common" }
-either = "1.6"
 hex = "0.4"
 rand = { version = "0.8" }
-getrandom = { version = "0.2", features = ["js"] }
 serde = { version = "1.0", features = ["derive"] }
 serde_json = "1.0"
-serde-wasm-bindgen = "0.5"
-thiserror = "1.0"
-# this is the precise version of wasm-bindgen needed for compatibility with rustc 1.85, wasm-pack@0.13.1, and wasmjs (at the current
-# type of writing)
-wasm-bindgen = { version = "=0.2.93", features = ["serde-serialize"] }
 
 [workspace.dependencies.concordium_base]
 path = "../../deps/concordium-base/rust-src/concordium_base"
-
-[workspace.dependencies.ed25519_hd_key_derivation]
-path = "../../deps/concordium-base/rust-src/ed25519_hd_key_derivation"
 
 [workspace.dependencies.key_derivation]
 path = "../../deps/concordium-base/rust-src/key_derivation"

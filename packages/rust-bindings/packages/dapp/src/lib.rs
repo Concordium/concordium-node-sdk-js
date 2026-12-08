@@ -1,2 +1,1 @@
-mod aux_functions;
-pub mod external_functions;
+pub mod aux_functions;

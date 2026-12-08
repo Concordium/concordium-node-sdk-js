@@ -1,4 +1,4 @@
-import * as wasm from '@concordium/rust-bindings/wallet';
+import wasm from '@concordium/rust-bindings/uniffi/wallet';
 import { stringify } from 'json-bigint';
 
 import { CryptographicParameters } from '../types.js';

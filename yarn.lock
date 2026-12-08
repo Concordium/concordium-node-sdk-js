@@ -4589,6 +4589,7 @@ __metadata:
   version: 0.0.0-use.local
   resolution: "@concordium/web-sdk@workspace:packages/sdk"
   dependencies:
+    "@babel/core": ^7.25.2
     "@babel/plugin-transform-private-methods": ^7.25.9
     "@concordium/rust-bindings": "workspace:^"
     "@exodus/bytes": ^1.16.0
@@ -4599,6 +4600,7 @@ __metadata:
     "@protobuf-ts/grpcweb-transport": ^2.9.1
     "@protobuf-ts/plugin": ^2.9.1
     "@protobuf-ts/runtime-rpc": ^2.8.2
+    "@react-native/babel-preset": 0.74.83
     "@scure/bip39": ^1.2.1
     "@size-limit/preset-big-lib": ^11.2.0
     "@testing-library/react-native": ^12.3.1
@@ -4608,6 +4610,7 @@ __metadata:
     "@types/json-bigint": ^1.0.1
     "@types/node": ^20.12.13
     "@types/uuid": ^8.3.4
+    babel-jest: ^29.6.2
     big.js: ^6.2.0
     bs58check: ^3.0.1
     buffer: ^6.0.3

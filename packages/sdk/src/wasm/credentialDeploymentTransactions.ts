@@ -1,5 +1,4 @@
 import wasm from '@concordium/rust-bindings/uniffi/wallet';
-import { Buffer } from 'buffer/index.js';
 
 import { Known } from '../grpc/upward.js';
 import {

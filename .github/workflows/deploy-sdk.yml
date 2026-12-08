@@ -28,11 +28,11 @@ jobs:
   build:
     runs-on: ubuntu-22.04
     steps:
-      - uses: actions/checkout@v6
+      - uses: actions/checkout@v7
         with:
           submodules: 'recursive'
 
-      - uses: actions/setup-node@v6
+      - uses: actions/setup-node@v7
         with:
           node-version: ${{ env.NODE_VERSION }}
           cache: yarn
@@ -50,7 +50,7 @@ jobs:
 
       - name: Cache dependencies
         id: yarn-cache
-        uses: actions/cache@v5
+        uses: actions/cache@v6
         with:
           path: |
             ./node_modules
@@ -63,7 +63,7 @@ jobs:
 
       - name: Cache GRPC
         id: cache-grpc
-        uses: actions/cache@v5
+        uses: actions/cache@v6
         with:
           path: |
             ./packages/sdk/src/grpc-api
@@ -109,7 +109,7 @@ jobs:
       version: ${{ steps.get_tag.outputs.tag }}
     steps:
       - name: Checkout sources
-        uses: actions/checkout@v6
+        uses: actions/checkout@v7
         with:
           submodules: recursive
 
@@ -137,7 +137,7 @@ jobs:
           name: build-release
           path: packages/sdk
 
-      - uses: actions/setup-node@v6
+      - uses: actions/setup-node@v7
         with:
           node-version: ${{ env.NODE_VERSION }}
           cache: yarn
@@ -167,7 +167,7 @@ jobs:
     runs-on: ubuntu-22.04
     steps:
       - name: Checkout
-        uses: actions/checkout@v6
+        uses: actions/checkout@v7
 
       - name: Get typedoc
         uses: actions/download-artifact@v8

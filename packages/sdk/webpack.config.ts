@@ -35,8 +35,6 @@ function configFor(target: 'web' | 'node'): webpack.Configuration {
             },
         },
         module: {
-            // Don't parse the rust-bindings UMD bundles - they are self-contained with WASM initialization
-            noParse: /rust-bindings\/lib\/.*\/umd\/index\.min\.js$/,
             rules: [
                 {
                     test: /\.tsx?$/,
@@ -62,6 +60,9 @@ function configFor(target: 'web' | 'node'): webpack.Configuration {
     };
 
     if (target === 'node') {
+        // The Node bindings read their WASM files relative to the installed package.
+        config.externals = [/^@concordium\/rust-bindings\/uniffi\//];
+        config.externalsType = 'commonjs';
         config.output = { ...config.output, library: { type: 'commonjs2' } }; // To support legacy versions of nodeJS.
     }
 

@@ -1,12 +1,12 @@
 import { build } from 'esbuild';
 import { globSync } from 'glob';
-import { copyFile, rm } from 'node:fs/promises';
-import { relative, resolve, sep } from 'node:path';
+import { copyFile, rm, writeFile } from 'node:fs/promises';
+import { resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const sdk = fileURLToPath(new URL('../', import.meta.url));
 const output = resolve(sdk, 'lib/min/react-native');
-const bridge = relative(output, resolve(sdk, 'lib/esm/react-native/nativeBridge.js')).split(sep).join('/');
+const bridge = '@concordium/rust-bindings/react-native.js';
 const subpaths = globSync(['lib/esm/pub/**/*.js', 'lib/esm/extensions/**/*.js'], {
     cwd: sdk,
     ignore: 'lib/esm/pub/nodejs.js',
@@ -44,6 +44,7 @@ const { metafile } = await build({
     format: 'esm',
     target: 'es2020',
     minify: true,
+    external: [bridge],
     inject: [encodingEntry],
     metafile: true,
     plugins: [
@@ -58,24 +59,25 @@ const { metafile } = await build({
         {
             name: 'native-bridge',
             setup(bundler) {
-                // The shared chunk loads the bridge staged by the separate mobile build.
+                // Resolve the bridge from the same package the app links with CocoaPods and Gradle.
                 bundler.onResolve({ filter: /^\.\/nativeBridge\.js$/ }, () => ({ path: bridge, external: true }));
             },
         },
     ],
 });
 
-// Metro follows dynamic imports for Release bundles too. Keep the native subpath
-// independent of the generated legacy bindings while sharing classes with the root.
-const pending = ['lib/min/react-native/pub/react-native.js'];
+// Check both Metro graphs, including shared chunks and dynamically imported code.
+const pending = ['lib/min/react-native/index.js', 'lib/min/react-native/pub/react-native.js'];
 const visited = new Set();
 while (pending.length) {
     const path = pending.pop();
     if (visited.has(path)) continue;
     visited.add(path);
     const chunk = metafile.outputs[path];
-    const legacy = Object.keys(chunk.inputs).find((input) => /(?:^|\/)rust-bindings\/lib\//.test(input));
-    if (legacy) throw new Error(`The React Native subpath includes a legacy binding: ${legacy}`);
+    const wasm = Object.keys(chunk.inputs).find((input) =>
+        /(?:^|\/)rust-bindings\/lib\/(?![^/]+\/react-native\/index\.native\.js$)|\.wasm$/.test(input)
+    );
+    if (wasm) throw new Error(`The React Native SDK includes a desktop binding: ${wasm}`);
     pending.push(...chunk.imports.filter(({ external }) => !external).map(({ path }) => path));
 }
 
@@ -83,3 +85,8 @@ await copyFile(
     new URL('LICENSE', import.meta.resolve('@exodus/bytes/encoding-lite.js')),
     resolve(output, 'LICENSE.exodus-bytes.txt')
 );
+await copyFile(
+    resolve(sdk, 'src/react-native/nativeBridge.d.ts'),
+    resolve(sdk, 'lib/esm/react-native/nativeBridge.d.ts')
+);
+await writeFile(resolve(sdk, 'lib/esm/react-native/nativeBridge.js'), `export { getBindings } from '${bridge}';\n`);

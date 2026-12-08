@@ -1,5 +1,10 @@
-export async function loadBindings() {
-    return (await import('./nativeBridge.js')).bindings;
+import { Buffer } from 'buffer/index.js';
+
+import type { NativeWorkOptions } from './nativeBridge.js';
+
+export async function loadBindings(options?: NativeWorkOptions) {
+    throwIfAborted(options);
+    return (await import('./nativeBridge.js')).getBindings();
 }
 
 /** Validates indices before UniFFI converts JS numbers to fixed-width Rust integers. */
@@ -10,7 +15,19 @@ export function indexInRange(value: number, label: string, max = 0x7fff_ffff): n
     return value;
 }
 
-/** Convert views without passing unrelated bytes from their backing buffer. */
-export function asArrayBuffer(bytes: ArrayBuffer | Uint8Array): ArrayBuffer {
-    return bytes instanceof ArrayBuffer ? bytes : Uint8Array.from(bytes).buffer;
+/** Encode an ArrayBuffer or the bytes within a Uint8Array view as lowercase hexadecimal. */
+export function bytesToHex(bytes: ArrayBuffer | Uint8Array): string {
+    const view = ArrayBuffer.isView(bytes)
+        ? Buffer.from(bytes.buffer, bytes.byteOffset, bytes.byteLength)
+        : Buffer.from(bytes);
+    return view.toString('hex');
+}
+
+/** Checks cancellation immediately before the Promise API enters native code. */
+export function throwIfAborted(options?: NativeWorkOptions): void {
+    if (options?.signal.aborted) {
+        const error = new Error('A Rust future was aborted');
+        error.name = 'AbortError';
+        throw error;
+    }
 }

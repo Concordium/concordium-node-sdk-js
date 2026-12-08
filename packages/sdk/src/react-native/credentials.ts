@@ -19,7 +19,7 @@ import * as TransactionExpiry from '../types/TransactionExpiry.js';
 import { AttributesKeys } from '../types/attributes.js';
 import type { CredentialInput, CredentialInputNoSeed } from '../wasm/credentialDeploymentTransactions.js';
 import { ConcordiumHdWallet } from './HdWallet.js';
-import { asArrayBuffer, indexInRange, loadBindings } from './bindings.js';
+import { bytesToHex, indexInRange, loadBindings } from './bindings.js';
 
 export type { CredentialInput, CredentialInputNoSeed } from '../wasm/credentialDeploymentTransactions.js';
 
@@ -77,7 +77,7 @@ export async function createUnsignedCredentialV1(
         blindingRandomness: sigRetrievelRandomness,
         address: address?.address,
     };
-    return JSONbig.parse(await native.createUnsignedCredentialV1(JSONbig.stringify(request)));
+    return JSONbig.parse(native.createUnsignedCredentialV1(JSONbig.stringify(request)));
 }
 
 export async function createCredentialPayload(
@@ -116,7 +116,7 @@ export async function generateUnsignedCredential(
     if (publicKeys.length > 255) throw new RangeError('Expected at most 255 keys');
     const native = await loadBindings();
     return JSONbig.parse(
-        await native.generateUnsignedCredential(
+        native.generateUnsignedCredential(
             JSONbig.stringify({
                 ...identity.identityProvider,
                 global,
@@ -138,7 +138,7 @@ export async function buildSignedCredentialForExistingAccount(
     unsigned: UnsignedCredentialDeploymentInformation,
     signatures: string[]
 ): Promise<CredentialDeploymentInfo> {
-    return JSONbig.parse(await (await loadBindings()).getDeploymentInfo(signatures, JSONbig.stringify(unsigned)));
+    return JSONbig.parse((await loadBindings()).getDeploymentInfo(signatures, JSONbig.stringify(unsigned)));
 }
 
 export interface CredentialDeploymentSerialization {
@@ -152,9 +152,7 @@ export async function getCredentialDeploymentDetails(
     signatures: string[]
 ): Promise<CredentialDeploymentSerialization> {
     return JSONbig.parse(
-        await (
-            await loadBindings()
-        ).getDeploymentDetails(
+        (await loadBindings()).getDeploymentDetails(
             signatures,
             JSONbig.stringify(deployment.unsignedCdi),
             deployment.expiry.expiryEpochSeconds
@@ -166,9 +164,10 @@ export async function serializeCredentialDeploymentPayload(
     signatures: string[],
     deployment: CredentialDeploymentPayload
 ): Promise<Buffer> {
-    const payload = await (
-        await loadBindings()
-    ).serializeCredentialDeploymentPayload(signatures, JSONbig.stringify(deployment.unsignedCdi));
+    const payload = (await loadBindings()).serializeCredentialDeploymentPayload(
+        signatures,
+        JSONbig.stringify(deployment.unsignedCdi)
+    );
     return Buffer.from(payload);
 }
 
@@ -178,7 +177,7 @@ export async function deserializeCredentialDeployment(bytes: ArrayBuffer | Uint8
     expiry: TransactionExpiry.Type;
 }> {
     const json = JSONbig({ useNativeBigInt: true }).parse(
-        await (await loadBindings()).deserializeCredentialDeployment(asArrayBuffer(bytes))
+        (await loadBindings()).deserializeCredentialDeployment(bytesToHex(bytes))
     );
     return { credential: json.credential, expiry: TransactionExpiry.fromEpochSeconds(json.messageExpiry) };
 }

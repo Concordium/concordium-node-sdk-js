@@ -51,7 +51,6 @@ module.exports = {
             'packages/ccd-js-gen': 'tsconfig.eslint.json',
             'packages/react-components': 'tsconfig.json',
             'packages/react-native/module': 'tsconfig.json',
-            'packages/rust-bindings': 'tsconfig.json',
             'packages/sdk': 'tsconfig.json',
             'packages/wallet-connectors': 'tsconfig.eslint.json',
         }).map(([directory, tsconfig]) => ({

@@ -2,7 +2,7 @@
 <html>
     <head>
         <meta charset="utf-8" />
-        <title>Concordium SDK - Web UMD Test</title>
+        <title>Concordium SDK UniFFI Browser Test</title>
         <script src="../../node_modules/@concordium/web-sdk/lib/min/concordium.web.min.js"></script>
         <style>
             body {
@@ -60,7 +60,7 @@
     </head>
 
     <body>
-        <h1>Concordium SDK - Web UMD Test</h1>
+        <h1>Concordium SDK UniFFI Browser Test</h1>
         <div id="results"></div>
         <div id="summary"></div>
 
@@ -108,14 +108,17 @@
                 return `TokenAmount: ${tokenAmount.toString()}`;
             });
 
-            // Test: displayTypeSchemaTemplate (WASM functionality)
-            test('displayTypeSchemaTemplate() - WASM functionality', () => {
+            test('displayTypeSchemaTemplate() via UniFFI dapp bindings', () => {
                 const schema = concordiumSDK.toBuffer(
                     'FAACAAAABAAAAGtleXMQAR4gAAAADgAAAGF1eGlsaWFyeV9kYXRhEAEC',
                     'base64'
                 );
                 const template = concordiumSDK.displayTypeSchemaTemplate(schema);
-                return template.substring(0, 100) + (template.length > 100 ? '...' : '');
+                const { keys, auxiliary_data: auxiliaryData } = JSON.parse(template);
+                if (!Array.isArray(keys) || auxiliaryData?.[0] !== '<UInt8>') {
+                    throw new Error('Unexpected contract schema template');
+                }
+                return template;
             });
 
             // Test: ConcordiumGRPCWebClient exists
@@ -126,8 +129,7 @@
                 return 'Constructor available';
             });
 
-            // Test: generateBakerKeys (WASM - wallet module)
-            test('generateBakerKeys() - WASM wallet module', () => {
+            test('generateBakerKeys() via UniFFI wallet bindings', () => {
                 const account = concordiumSDK.AccountAddress.fromBase58(
                     '4UC8o4m8AgTxt5VBFMdLwMCwwJQVJwjesNzW7RPXkACynrULmd'
                 );

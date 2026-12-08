@@ -6,7 +6,14 @@ import type {
     GenericRangeStatement,
     GenericRevealStatement,
 } from '../commonProofTypes.js';
-import type { AttributeKey, CryptographicParameters, IdentityObjectV1, Network, Versioned } from '../types.js';
+import type {
+    AttributeKey,
+    CredentialDeploymentCommitments,
+    CryptographicParameters,
+    IdentityObjectV1,
+    Network,
+    Versioned,
+} from '../types.js';
 
 export type RangeStatement = GenericRangeStatement<AttributeKey, string>;
 export type NonMembershipStatement = GenericNonMembershipStatement<AttributeKey, string>;
@@ -36,6 +43,13 @@ export type IdProofOutput = {
     credential: string;
     proof: Versioned<IdProof>;
 };
+
+export interface VerifyIdProofInput extends IdProofOutput {
+    statement: IdStatement;
+    challenge: string;
+    globalContext: CryptographicParameters;
+    commitments: CredentialDeploymentCommitments;
+}
 
 /**
  * The attributes that can be used for range statements

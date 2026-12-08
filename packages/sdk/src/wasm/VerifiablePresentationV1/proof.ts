@@ -1,4 +1,4 @@
-import * as wasm from '@concordium/rust-bindings/wallet';
+import wasm from '@concordium/rust-bindings/uniffi/wallet';
 import _JB from 'json-bigint';
 
 import {

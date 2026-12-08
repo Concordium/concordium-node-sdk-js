@@ -1,6 +1,6 @@
 name: concordium-native
 rust:
-  directory: ../rust
+  directory: ../../rust-bindings/native
   manifestPath: Cargo.toml
 bindings:
   ts: src/generated

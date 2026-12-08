@@ -1,20 +1,17 @@
+import { Buffer } from 'buffer/index.js';
 import JSONbig from 'json-bigint';
 
 import type { SchemaVersion, SmartContractTypeValues } from '../types.js';
 import * as ContractName from '../types/ContractName.js';
 import * as EntrypointName from '../types/EntrypointName.js';
 import * as Parameter from '../types/ParameterValue.js';
-import { asArrayBuffer, indexInRange, loadBindings } from './bindings.js';
+import { bytesToHex, indexInRange, loadBindings } from './bindings.js';
 
 type Bytes = ArrayBuffer | Uint8Array;
 const parse = JSONbig({ alwaysParseAsBig: true, useNativeBigInt: true }).parse;
 
-function moduleSchema(bytes: Bytes, contract: ContractName.Type, version?: number) {
-    return {
-        bytes: asArrayBuffer(bytes),
-        contractName: ContractName.toString(contract),
-        version: version === undefined ? undefined : indexInRange(version, 'schemaVersion', 255),
-    };
+function schemaVersion(version?: number): number | undefined {
+    return version === undefined ? undefined : indexInRange(version, 'schemaVersion', 255);
 }
 
 export async function getInitContractParameterSchema(
@@ -23,7 +20,12 @@ export async function getInitContractParameterSchema(
     version?: SchemaVersion
 ): Promise<Uint8Array> {
     const native = await loadBindings();
-    return new Uint8Array(await native.getInitContractParameterSchema(moduleSchema(schema, contract, version)));
+    const encoded = native.getInitContractParameterSchema(
+        bytesToHex(schema),
+        ContractName.toString(contract),
+        schemaVersion(version)
+    );
+    return Uint8Array.from(Buffer.from(encoded, 'hex'));
 }
 
 export async function getUpdateContractParameterSchema(
@@ -33,23 +35,23 @@ export async function getUpdateContractParameterSchema(
     version?: SchemaVersion
 ): Promise<Uint8Array> {
     const native = await loadBindings();
-    return new Uint8Array(
-        await native.getReceiveContractParameterSchema(
-            moduleSchema(schema, contract, version),
-            EntrypointName.toString(entrypoint)
-        )
+    const encoded = native.getReceiveContractParameterSchema(
+        bytesToHex(schema),
+        ContractName.toString(contract),
+        EntrypointName.toString(entrypoint),
+        schemaVersion(version)
     );
+    return Uint8Array.from(Buffer.from(encoded, 'hex'));
 }
 
 export async function displayTypeSchemaTemplate(schema: Bytes): Promise<string> {
-    return (await loadBindings()).displayTypeSchemaTemplate(asArrayBuffer(schema));
+    return (await loadBindings()).displayTypeSchemaTemplate(bytesToHex(schema));
 }
 
 export async function serializeTypeValue(value: unknown, schema: Bytes, verbose = false): Promise<Parameter.Type> {
     const native = await loadBindings();
-    return Parameter.fromBuffer(
-        await native.serializeTypeValue(asArrayBuffer(schema), JSONbig.stringify(value), verbose)
-    );
+    const encoded = native.serializeTypeValue(JSONbig.stringify(value), bytesToHex(schema), verbose);
+    return Parameter.fromBuffer(Buffer.from(encoded, 'hex'));
 }
 
 export async function serializeInitContractParameters(
@@ -60,13 +62,14 @@ export async function serializeInitContractParameters(
     verbose = false
 ): Promise<Parameter.Type> {
     const native = await loadBindings();
-    return Parameter.fromBuffer(
-        await native.serializeInitContractParameters(
-            moduleSchema(schema, contract, version),
-            JSONbig.stringify(value),
-            verbose
-        )
+    const encoded = native.serializeInitContractParameters(
+        JSONbig.stringify(value),
+        bytesToHex(schema),
+        ContractName.toString(contract),
+        schemaVersion(version),
+        verbose
     );
+    return Parameter.fromBuffer(Buffer.from(encoded, 'hex'));
 }
 
 export async function serializeUpdateContractParameters(
@@ -78,14 +81,15 @@ export async function serializeUpdateContractParameters(
     verbose = false
 ): Promise<Parameter.Type> {
     const native = await loadBindings();
-    return Parameter.fromBuffer(
-        await native.serializeReceiveContractParameters(
-            moduleSchema(schema, contract, version),
-            EntrypointName.toString(entrypoint),
-            JSONbig.stringify(value),
-            verbose
-        )
+    const encoded = native.serializeReceiveContractParameters(
+        JSONbig.stringify(value),
+        bytesToHex(schema),
+        ContractName.toString(contract),
+        EntrypointName.toString(entrypoint),
+        schemaVersion(version),
+        verbose
     );
+    return Parameter.fromBuffer(Buffer.from(encoded, 'hex'));
 }
 
 export async function deserializeTypeValue(
@@ -94,7 +98,7 @@ export async function deserializeTypeValue(
     verbose = false
 ): Promise<SmartContractTypeValues> {
     const native = await loadBindings();
-    return parse(await native.deserializeTypeValue(asArrayBuffer(schema), asArrayBuffer(value), verbose));
+    return parse(native.deserializeTypeValue(bytesToHex(value), bytesToHex(schema), verbose));
 }
 
 export async function deserializeContractState(
@@ -104,7 +108,9 @@ export async function deserializeContractState(
     verbose = false
 ): Promise<SmartContractTypeValues> {
     const native = await loadBindings();
-    return parse(await native.deserializeState(moduleSchema(schema, contract), asArrayBuffer(state), verbose));
+    return parse(
+        native.deserializeState(ContractName.toString(contract), bytesToHex(state), bytesToHex(schema), verbose)
+    );
 }
 
 export async function deserializeReceiveReturnValue(
@@ -117,10 +123,12 @@ export async function deserializeReceiveReturnValue(
 ): Promise<SmartContractTypeValues> {
     const native = await loadBindings();
     return parse(
-        await native.deserializeReceiveReturnValue(
-            moduleSchema(schema, contract, version),
+        native.deserializeReceiveReturnValue(
+            bytesToHex(value),
+            bytesToHex(schema),
+            ContractName.toString(contract),
             EntrypointName.toString(entrypoint),
-            asArrayBuffer(value),
+            schemaVersion(version),
             verbose
         )
     );
@@ -135,10 +143,11 @@ export async function deserializeReceiveError(
 ): Promise<SmartContractTypeValues> {
     const native = await loadBindings();
     return parse(
-        await native.deserializeReceiveError(
-            moduleSchema(schema, contract),
+        native.deserializeReceiveError(
+            bytesToHex(value),
+            bytesToHex(schema),
+            ContractName.toString(contract),
             EntrypointName.toString(entrypoint),
-            asArrayBuffer(value),
             verbose
         )
     );
@@ -151,5 +160,7 @@ export async function deserializeInitError(
     verbose = false
 ): Promise<SmartContractTypeValues> {
     const native = await loadBindings();
-    return parse(await native.deserializeInitError(moduleSchema(schema, contract), asArrayBuffer(value), verbose));
+    return parse(
+        native.deserializeInitError(bytesToHex(value), bytesToHex(schema), ContractName.toString(contract), verbose)
+    );
 }

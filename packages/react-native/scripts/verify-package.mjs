@@ -1,15 +1,22 @@
 import { execFileSync } from 'node:child_process';
 
-const tarball = process.argv[2];
-if (!tarball) {
-    throw new Error('Usage: node verify-package.mjs <web-sdk.tgz>');
+const [kind, tarball] = process.argv.slice(2);
+if (!tarball || !['sdk', 'bindings'].includes(kind)) {
+    throw new Error('Usage: node verify-package.mjs <sdk|bindings> <package.tgz>');
 }
 
 const files = execFileSync('tar', ['-tzf', tarball], { encoding: 'utf8' });
 const entries = new Set(files.split('\n'));
 const metroIndex = 'lib/min/react-native/index.js';
 const metroNative = 'lib/min/react-native/pub/react-native.js';
-const required = [
+const bindingsOutputs = ['dapp', 'wallet'].flatMap((component) => [
+    ...['index.cjs', 'index.js', 'index.browser.cjs', 'index.d.ts', 'index.d.cts', 'index_bg.wasm'].map(
+        (file) => `lib/${component}/uniffi/${file}`
+    ),
+    `lib/${component}/react-native/index.native.js`,
+    `lib/${component}/react-native/index.native.d.ts`,
+]);
+const sdkFiles = [
     'react-native.js',
     'lib/esm/index.js',
     'lib/esm/index.react-native.js',
@@ -21,10 +28,13 @@ const required = [
     'lib/min/react-native/LICENSE.exodus-bytes.txt',
     'lib/esm/react-native/nativeBridge.js',
     'lib/esm/react-native/nativeBridge.d.ts',
+];
+const bindingsFiles = [
+    'react-native.js',
+    ...bindingsOutputs,
     'lib/react-native/spec/NativeConcordiumNative.ts',
     'lib/react-native/runtime/LICENSE',
     'lib/react-native/runtime/include/UniffiJsiTypes.h',
-    'lib/react-native/runtime/typescript/index.ts',
     'lib/react-native/cpp/generated/concordium_native.cpp',
     'lib/react-native/ios/ConcordiumNative.mm',
     'lib/react-native/ConcordiumReactNativeFramework.xcframework/Info.plist',
@@ -36,51 +46,168 @@ const required = [
     'android/src/main/AndroidManifestNew.xml',
     'android/src/main/java/com/concordium/sdk/reactnative/ConcordiumNativeModule.kt',
     'android/src/main/java/com/concordium/sdk/reactnative/ConcordiumNativePackage.kt',
-    'android/src/legacy/java/com/concordium/sdk/reactnative/ConcordiumNativePackage.java',
+    'android/cpp-adapter.cpp',
     ...['arm64-v8a', 'armeabi-v7a', 'x86', 'x86_64'].map(
         (abi) => `android/src/main/jniLibs/${abi}/libconcordium_native.a`
     ),
 ];
-const missing = required.filter((path) => !entries.has(`package/${path}`));
+const expected = kind === 'sdk' ? sdkFiles : bindingsFiles;
+const missing = expected.filter((path) => !entries.has(`package/${path}`));
 if (missing.length) {
-    throw new Error(`Incomplete React Native SDK release:\n${missing.join('\n')}`);
+    throw new Error(`Incomplete React Native ${kind} release:\n${missing.join('\n')}`);
 }
-const manifest = JSON.parse(execFileSync('tar', ['-xOzf', tarball, 'package/package.json'], { encoding: 'utf8' }));
-if (
-    manifest['react-native'] !== metroIndex ||
-    manifest.exports?.['.']?.['react-native']?.default !== `./${metroIndex}` ||
-    manifest.exports?.['./react-native']?.['react-native'] !== `./${metroNative}`
-) {
-    throw new Error('The SDK package manifest is missing the Metro entrypoints.');
+function readEntry(path) {
+    return execFileSync('tar', ['-xOzf', tarball, `package/${path}`], {
+        encoding: 'utf8',
+        maxBuffer: 32 * 1024 * 1024,
+    });
+}
+
+const manifest = JSON.parse(readEntry('package.json'));
+const allowedWasm = new Set(kind === 'bindings' ? bindingsOutputs.filter((path) => path.endsWith('.wasm')) : []);
+for (const entry of entries) {
+    if (!entry.startsWith('package/') || entry.endsWith('/')) continue;
+    const path = entry.slice('package/'.length);
+    if (
+        /(?:^|\/)(?:wasm2js|index\.wasm\.js|index_bg\.js|src\/legacy)(?:[./_-]|$)/.test(path) ||
+        (path.endsWith('.wasm') && !allowedWasm.has(path)) ||
+        path.startsWith('lib/react-native/runtime/typescript/') ||
+        ((path.startsWith('lib/dapp/') || path.startsWith('lib/wallet/')) && !bindingsOutputs.includes(path))
+    ) {
+        throw new Error(`Unexpected binding artifact in the ${kind} tarball: ${entry}`);
+    }
+}
+if (kind === 'sdk') {
+    if (bindingsFiles.slice(1).some((path) => entries.has(`package/${path}`))) {
+        throw new Error('The SDK tarball contains Rust bindings artifacts.');
+    }
+    if (manifest.codegenConfig || !manifest.dependencies?.['@concordium/rust-bindings']) {
+        throw new Error('The SDK package must depend on rust-bindings for React Native Codegen.');
+    }
+    if (
+        manifest['react-native'] !== metroIndex ||
+        manifest.exports?.['.']?.['react-native']?.default !== `./${metroIndex}` ||
+        manifest.exports?.['./react-native']?.['react-native'] !== `./${metroNative}`
+    ) {
+        throw new Error('The SDK package manifest is missing the Metro entrypoints.');
+    }
+    for (const entry of entries) {
+        if (!entry.startsWith('package/lib/min/react-native/') || !entry.endsWith('.js')) continue;
+        if (
+            /getBindingsIfAvailable|wasm2js|index\.wasm\.js|new WebAssembly\.(?:Module|Instance)/.test(
+                readEntry(entry.slice('package/'.length))
+            )
+        ) {
+            throw new Error(`The Metro bundle contains a WASM binding: ${entry}`);
+        }
+    }
+    console.log('Verified the SDK tarball uses the separate React Native bindings package.');
+    process.exit(0);
 }
 if (
     manifest.exports?.['./package.json'] !== './package.json' ||
+    manifest['react-native'] !== 'lib/dapp/react-native/index.native.js' ||
+    manifest.exports?.['./react-native.js'] !== './react-native.js' ||
     manifest.codegenConfig?.name !== 'ConcordiumNativeSpec' ||
     manifest.codegenConfig?.jsSrcsDir !== 'lib/react-native/spec' ||
     manifest.codegenConfig?.android?.javaPackageName !== 'com.concordium.sdk.reactnative'
 ) {
-    throw new Error('The SDK package manifest is missing React Native Codegen metadata.');
+    throw new Error('The bindings package manifest is missing its React Native exports or Codegen metadata.');
 }
-const bridge = execFileSync('tar', ['-xOzf', tarball, 'package/lib/esm/react-native/nativeBridge.js'], {
-    encoding: 'utf8',
-});
+for (const [component, subpaths] of [
+    ['dapp', ['.', './dapp', './uniffi/dapp']],
+    ['wallet', ['./wallet', './uniffi/wallet']],
+]) {
+    const prefix = `./lib/${component}`;
+    const types = `${prefix}/uniffi/index.d`;
+    for (const subpath of subpaths) {
+        const entry = manifest.exports?.[subpath];
+        if (
+            entry?.['react-native'] !== `${prefix}/react-native/index.native.js` ||
+            entry?.node?.types !== `${types}.cts` ||
+            entry?.node?.default !== `${prefix}/uniffi/index.cjs` ||
+            entry?.import?.types !== `${types}.ts` ||
+            entry?.import?.default !== `${prefix}/uniffi/index.js` ||
+            entry?.default?.types !== `${types}.cts` ||
+            entry?.default?.default !== `${prefix}/uniffi/index.browser.cjs`
+        ) {
+            throw new Error(`Missing synchronous UniFFI exports for ${subpath}.`);
+        }
+    }
+}
+if (
+    Object.keys(manifest.exports).some((key) => key === './bundler' || key.startsWith('./bundler/')) ||
+    manifest.main !== 'lib/dapp/uniffi/index.cjs' ||
+    manifest.browser !== 'lib/dapp/uniffi/index.browser.cjs' ||
+    manifest.types !== 'lib/dapp/uniffi/index.d.cts'
+) {
+    throw new Error('The bindings package entrypoints must use UniFFI.');
+}
+for (const path of bindingsOutputs.filter((path) => !path.endsWith('.wasm'))) {
+    if (/createCredentialV1|getBindingsIfAvailable|index\.wasm\.js/.test(readEntry(path))) {
+        throw new Error(`Legacy bindings referenced by ${path}.`);
+    }
+}
+const bridge = readEntry('react-native.js');
 if (
     !bridge.includes('ConcordiumNative') ||
     !bridge.includes('installRustCrate') ||
-    bridge.includes('This SDK build has no React Native artifacts')
+    !bridge.includes('react-native.config.js') ||
+    bridge.includes('getBindingsIfAvailable') ||
+    bridge.includes('This rust-bindings build has no React Native artifacts')
 ) {
-    throw new Error('The SDK contains no UniFFI JavaScript bridge.');
+    throw new Error('The bindings contain no UniFFI JavaScript bridge.');
 }
-for (const binding of [
+for (const operation of [
     'generateMnemonicEntropy',
-    'createIdentityRecoveryRequest',
-    'getAccountPublicKey',
-    'createUnsignedCredentialV1',
-    'verifyIdProof',
-    'createPresentationV1',
+    'generateIdentitySeed',
+    'getInitContractParameterSchema',
+    'getReceiveContractParameterSchema',
+    'displayTypeSchemaTemplate',
     'serializeTypeValue',
+    'serializeInitContractParameters',
+    'serializeReceiveContractParameters',
+    'deserializeTypeValue',
+    'deserializeState',
+    'deserializeReceiveReturnValue',
+    'deserializeInitError',
+    'deserializeReceiveError',
+    'getAccountSigningKey',
+    'getAccountPublicKey',
+    'getCredentialId',
+    'getPrfKey',
+    'getIdCredSec',
+    'getSignatureBlindingRandomness',
+    'getAttributeCommitmentRandomness',
+    'getVerifiableCredentialSigningKey',
+    'getVerifiableCredentialPublicKey',
+    'getVerifiableCredentialBackupEncryptionKey',
+    'createIdentityRequest',
+    'createIdentityRequestWithKeys',
+    'createIdentityRecoveryRequest',
+    'createIdentityRecoveryRequestWithKeys',
+    'generateUnsignedCredential',
+    'createUnsignedCredentialV1',
+    'getDeploymentInfo',
+    'getDeploymentDetails',
+    'serializeCredentialDeploymentPayload',
+    'deserializeCredentialDeployment',
+    'createIdProof',
+    'verifyIdProof',
+    'createWeb3IdProof',
+    'verifyWeb3IdCredentialSignature',
+    'verifyPresentation',
+    'createPresentationV1',
+    'verifyPresentationV1',
+    'createVerificationRequestV1Anchor',
+    'computeVerificationRequestV1AnchorHash',
+    'createVerificationAuditV1Anchor',
+    'computeVerificationAuditV1AnchorHash',
+    'generateBakerKeys',
     'generateValidatorKeyFixture',
 ]) {
-    if (!bridge.includes(binding)) throw new Error(`Missing native binding ${binding}`);
+    if (!bridge.includes(`\nfunction ${operation}(`)) {
+        throw new Error(`Missing synchronous native binding ${operation}`);
+    }
 }
-console.log('Verified the SDK tarball contains the iOS and Android React Native artifacts.');
+console.log('Verified the Rust bindings tarball contains the iOS and Android React Native artifacts.');

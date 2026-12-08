@@ -4,25 +4,31 @@
 
 ### Added
 
+- Synchronous `generateSeedPhrase`, `generateIdentitySeed`, and
+  `verifyIdProof` for Node.js and browser SDK consumers.
 - Native React Native wallet operations through `@concordium/web-sdk/react-native`
   and the root export `Native`. The async APIs cover mnemonic setup, identity
   issuance and recovery, HD derivation, account credentials, identity and Web3 ID
-  proofs, contract schemas, and public validator-key fixtures. The SDK release
-  includes the iOS and Android UniFFI libraries, and the release workflow
-  verifies the npm tarball before publishing.
+  proofs, contract schemas, and public validator-key fixtures.
 - The React Native identity quickstart shows how to fetch Testnet provider
   information and chain cryptographic parameters.
 
+### Breaking changes
+
+- React Native requires 0.76 or later, Hermes, and the New Architecture.
+  Configure the SDK’s transitive `@concordium/rust-bindings` dependency for
+  autolinking and Codegen. See the [React Native installation guide](../react-native/README.md#install-in-an-app).
+
 ### Changed
 
-- The `/react-native` entry point now loads independently of the legacy
-  WASM-to-JavaScript bindings, so native-only apps can build with stock Metro
-  and the default Node heap. The SDK root continues to expose the synchronous
-  APIs.
-- React Native bundles provide UTF-8 encoding and decoding internally. Apps
-  can import the SDK without installing a UTF-8 polyfill or patching globals.
-- The WASM and UniFFI bindings share Rust helpers for credential, proof, and
-  contract schema operations.
+- Updated `@concordium/rust-bindings` to 5.0.0. The Node.js and browser
+  bindings initialize UniFFI WASM during import and preserve synchronous SDK calls.
+- Both React Native entry points use the linked UniFFI module and build with
+  stock Metro. The `/react-native` and `Native` APIs retain their Promise
+  return types. Identity request and proof generation check cancellation before
+  entering the native call.
+- React Native bundles include UTF-8 encoding and decoding, so apps can import
+  the SDK without a UTF-8 polyfill.
 
 ### Fixed
 

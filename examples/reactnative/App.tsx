@@ -1,162 +1,88 @@
-/**
- * Sample React Native App
- * https://github.com/facebook/react-native
- *
- * @format
- */
-import {
-    ConcordiumGRPCWebClient,
-    ConcordiumHdWallet,
-    displayTypeSchemaTemplate,
-    getSignature,
-} from '@concordium/web-sdk';
+import { ConcordiumGRPCWebClient, Native, getSignature } from '@concordium/web-sdk';
+import { ConcordiumHdWallet } from '@concordium/web-sdk/react-native';
 import * as ed from '@noble/ed25519';
 import { Buffer } from 'buffer/';
-import React from 'react';
-import type { PropsWithChildren } from 'react';
-import { SafeAreaView, ScrollView, StatusBar, StyleSheet, Text, View, useColorScheme } from 'react-native';
-import {
-    Colors,
-    DebugInstructions,
-    Header,
-    LearnMoreLinks,
-    ReloadInstructions,
-} from 'react-native/Libraries/NewAppScreen';
+import React, { useEffect, useState } from 'react';
+// React Native's JavaScript entrypoint uses Flow syntax.
+// eslint-disable-next-line import/namespace
+import { ScrollView, StyleSheet, Text } from 'react-native';
+import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
 
-type SectionProps = PropsWithChildren<{
-    title: string;
-}>;
-
-const ADDRESS = 'https://grpc.testnet.concordium.com';
-const PORT = 20000;
+// Public fixture for the example. Never use this seed for a funded account.
 const WALLET_SEED =
     'c70040111e6f32891c142ce7ce35fb5e52d5c5a97e1afc5e5628f032c65c288e5fd737432910ed1870ba818025813e4bab0dff727b9b6709ae7ed1264dae3b46';
+const SCHEMA = Buffer.from('FAACAAAABAAAAGtleXMQAR4gAAAADgAAAGF1eGlsaWFyeV9kYXRhEAEC', 'base64');
 
-function TestSDK() {
-    // WALLET
+async function runNativeExamples() {
     const wallet = ConcordiumHdWallet.fromHex(WALLET_SEED, 'Testnet');
-
-    const publicKey = wallet.getAccountPublicKey(0, 0, 0).toString('hex');
-    console.log('WALLET publicKey', publicKey);
-
-    // SCHEMA
-    const schema = Buffer.from('FAACAAAABAAAAGtleXMQAR4gAAAADgAAAGF1eGlsaWFyeV9kYXRhEAEC', 'base64');
-    console.log(schema);
-    const jsonSchema = displayTypeSchemaTemplate(schema);
-    console.log(jsonSchema);
-
-    //GRPC
-    const client = new ConcordiumGRPCWebClient(ADDRESS, PORT);
-
-    // Unary calls
-    client
-        .getBlockInfo()
-        .then((bi) => console.log('BLOCK INFO', bi))
-        .catch(console.error);
-
-    // Streaming calls
-    (async () => {
-        const accounts = client.getBakerList();
-        console.log('ACCOUNTS', accounts);
-        for await (const v of accounts) {
-            console.log(v);
-        }
-    })().catch(console.error);
-
-    // crypto
-    const k = ed.utils.randomPrivateKey();
-    const m = Buffer.from('This is a message to be signed.');
-    getSignature(m, Buffer.from(k).toString('hex'))
-        .then((r) => console.log('SIGNATURE', r))
-        .catch((e) => console.error('ERROR', e));
-
-    return null;
+    const publicKey = await wallet.getAccountPublicKey(0, 0, 0);
+    const schemaTemplate = await Native.displayTypeSchemaTemplate(SCHEMA);
+    return { publicKey: publicKey.toString('hex'), schemaTemplate };
 }
 
-function Section({ children, title }: SectionProps): JSX.Element {
-    const isDarkMode = useColorScheme() === 'dark';
-    return (
-        <View style={styles.sectionContainer}>
-            <Text
-                style={[
-                    styles.sectionTitle,
-                    {
-                        color: isDarkMode ? Colors.white : Colors.black,
-                    },
-                ]}
-            >
-                {title}
-            </Text>
-            <Text
-                style={[
-                    styles.sectionDescription,
-                    {
-                        color: isDarkMode ? Colors.light : Colors.dark,
-                    },
-                ]}
-            >
-                {children}
-            </Text>
-        </View>
-    );
-}
-
-function App(): JSX.Element {
-    const isDarkMode = useColorScheme() === 'dark';
-
-    const backgroundStyle = {
-        backgroundColor: isDarkMode ? Colors.darker : Colors.lighter,
+async function logTestnetExamples() {
+    const fetchInit: RequestInit & { reactNative: { textStreaming: boolean } } = {
+        reactNative: { textStreaming: true },
     };
+    const client = new ConcordiumGRPCWebClient('https://grpc.testnet.concordium.com', 20000, { fetchInit });
+    console.log('Block info', await client.getBlockInfo());
+    for await (const bakerId of client.getBakerList()) {
+        console.log('Baker ID', bakerId);
+    }
+}
+
+async function logSignatureExample() {
+    const key = ed.utils.randomPrivateKey();
+    const message = Uint8Array.from(Buffer.from('This is a message to be signed.')).buffer;
+    console.log('Signature', await getSignature(message, Buffer.from(key).toString('hex')));
+}
+
+function App() {
+    const [result, setResult] = useState<Awaited<ReturnType<typeof runNativeExamples>>>();
+    const [error, setError] = useState<string>();
+
+    useEffect(() => {
+        let active = true;
+        runNativeExamples()
+            .then((value) => {
+                if (active) setResult(value);
+            })
+            .catch((reason: unknown) => {
+                if (active) setError(reason instanceof Error ? reason.message : String(reason));
+            });
+        logTestnetExamples().catch(console.error);
+        logSignatureExample().catch(console.error);
+        return () => {
+            active = false;
+        };
+    }, []);
 
     return (
-        <SafeAreaView style={backgroundStyle}>
-            <TestSDK />
-            <StatusBar
-                barStyle={isDarkMode ? 'light-content' : 'dark-content'}
-                backgroundColor={backgroundStyle.backgroundColor}
-            />
-            <ScrollView contentInsetAdjustmentBehavior="automatic" style={backgroundStyle}>
-                <Header />
-                <View
-                    style={{
-                        backgroundColor: isDarkMode ? Colors.black : Colors.white,
-                    }}
-                >
-                    <Section title="Step One">
-                        Edit <Text style={styles.highlight}>App.tsx</Text> to change this screen and then come back to
-                        see your edits.
-                    </Section>
-                    <Section title="See Your Changes">
-                        <ReloadInstructions />
-                    </Section>
-                    <Section title="Debug">
-                        <DebugInstructions />
-                    </Section>
-                    <Section title="Learn More">Read the docs to discover what to do next:</Section>
-                    <LearnMoreLinks />
-                </View>
-            </ScrollView>
-        </SafeAreaView>
+        <SafeAreaProvider>
+            <SafeAreaView style={styles.screen}>
+                <ScrollView contentContainerStyle={styles.content}>
+                    <Text style={styles.heading}>Concordium UniFFI</Text>
+                    {error && <Text>Native call failed: {error}</Text>}
+                    {!result && !error && <Text>Loading native wallet and schema…</Text>}
+                    {result && (
+                        <>
+                            <Text style={styles.label}>Account public key</Text>
+                            <Text selectable>{result.publicKey}</Text>
+                            <Text style={styles.label}>Contract schema template</Text>
+                            <Text selectable>{result.schemaTemplate}</Text>
+                        </>
+                    )}
+                </ScrollView>
+            </SafeAreaView>
+        </SafeAreaProvider>
     );
 }
 
 const styles = StyleSheet.create({
-    sectionContainer: {
-        marginTop: 32,
-        paddingHorizontal: 24,
-    },
-    sectionTitle: {
-        fontSize: 24,
-        fontWeight: '600',
-    },
-    sectionDescription: {
-        marginTop: 8,
-        fontSize: 18,
-        fontWeight: '400',
-    },
-    highlight: {
-        fontWeight: '700',
-    },
+    screen: { flex: 1 },
+    content: { padding: 24 },
+    heading: { fontSize: 24, fontWeight: '600', marginBottom: 16 },
+    label: { fontWeight: '600', marginTop: 12 },
 });
 
 export default App;

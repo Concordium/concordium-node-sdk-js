@@ -7,20 +7,55 @@ recovery, credential deployment, proofs, and contract schema operations.
 
 ## Install in an app
 
-Use React Native 0.76 or later and install a release of `@concordium/web-sdk`
-that includes the native bindings.
+Use React Native 0.76 or later with Hermes and the New Architecture. The
+migration was exercised with React Native 0.76.9. The packed validation app
+uses React Native 0.83.10 and was run on iOS 27.2 and Android.
+
+When upgrading an app on the old architecture, upgrade React Native first.
+For versions with an architecture toggle, set `newArchEnabled=true` and
+`hermesEnabled=true` in `android/gradle.properties`. On iOS, remove
+`RCT_NEW_ARCH_ENABLED=0` and enable Hermes in `use_react_native!`. Then
+install the SDK, rerun CocoaPods, and rebuild both apps.
 
 ```sh
 npm install @concordium/web-sdk
 ```
 
-For iOS, run `pod install` from your app's `ios/` directory. CocoaPods and
-Android Gradle autolink the `ConcordiumNative` module from the package.
-Rebuild the app to load the native module. In Expo, use a development or
-production build that includes native modules.
+The SDK installs `@concordium/rust-bindings` as a dependency. If your app uses
+the React Native Community CLI, add this entry to the app's
+`react-native.config.js` so autolinking and Codegen use the SDK's copy.
 
-Use the default Metro configuration. The SDK bundles its own UTF-8 support,
-so the app can import it directly.
+```js
+module.exports = {
+    dependencies: {
+        '@concordium/rust-bindings': {},
+    },
+};
+```
+
+With a package manager that keeps the binding nested under the SDK, set
+`root` to the directory of the binding package resolved from
+`@concordium/web-sdk/package.json`.
+
+Run `pod install` in the app's `ios/` directory and rebuild the app for each
+platform. To check the synchronous schema path with a linked native module,
+run this in the app.
+
+```ts
+import { Parameter } from '@concordium/web-sdk';
+
+const parameter = Parameter.fromBase64SchemaType('BQ==', 18446744073709551615n);
+console.log(Parameter.toHexString(parameter)); // ffffffffffffffff
+```
+
+Schema operations, HD wallet derivation, identity request generation, credential
+deployment, proof and presentation operations, and validator key generation run
+on the calling JavaScript thread. The `/react-native` entrypoint still returns
+promises for its synchronous native calls.
+
+Use the default Metro configuration. The SDK bundles its own UTF-8 support.
+If a binding call reports that `ConcordiumNative` is missing, check the
+autolinking entry, reinstall the iOS pods if applicable, and rebuild the app.
 
 ## Derive an account public key
 
@@ -51,17 +86,12 @@ to decode a result.
 
 ## Async operations
 
-Issuance, recovery, credential construction, proof generation, and schema
-operations run on Rust worker threads. The bindings accept four concurrent
-worker jobs. On saturation they reject with the `WorkerBusy` error tag.
-Issuance, recovery, and proof generation accept a `signal` option for an
-`AbortSignal`. Aborting discards the result and the running Rust job releases
-its slot when it finishes. Native errors expose a stable `tag` for error
-handling.
+Identity and proof generation Promise APIs accept an `AbortSignal` and check
+it before entering the synchronous native call. Native errors expose a stable
+`tag` for error handling.
 
-Use the native subpath to keep the legacy WASM bindings out of the app bundle.
-The React Native root import also exposes the async APIs through `Native`
-alongside the synchronous SDK APIs.
+Both React Native entry points call the linked native module. The root import
+exposes the async APIs through `Native` alongside the synchronous SDK APIs.
 
 ## Build and pack from source
 
@@ -69,27 +99,32 @@ Use Node.js 22 or 24, the repository's Yarn version, and Rust 1.89. Install
 Xcode for iOS builds. For Android, install NDK 27.1.12297006 and set
 `ANDROID_NDK_HOME` or `ANDROID_HOME`.
 
-From the repository root, build and pack the SDK for both platforms.
+From the repository root, build and pack both npm packages for both platforms.
 
 ```sh
 git submodule update --init --recursive
-rustup toolchain install 1.89 --profile minimal
+rustup toolchain install 1.89 --profile minimal --target wasm32-unknown-unknown
 rustup target add --toolchain 1.89 \
   aarch64-apple-ios aarch64-apple-ios-sim x86_64-apple-ios \
   aarch64-linux-android armv7-linux-androideabi i686-linux-android x86_64-linux-android
 cargo +1.89 install cargo-ndk --version 3.5.4 --locked
 yarn install --immutable
-CONCORDIUM_NATIVE_TARGETS=ios,android yarn build:all
+CONCORDIUM_NATIVE_TARGETS=ios,android yarn workspace @concordium/rust-bindings build
+yarn workspace @concordium/web-sdk build
 mkdir -p packages/react-native/artifacts
-yarn workspace @concordium/web-sdk pack --out ../react-native/artifacts/web-sdk.tgz
-node packages/react-native/scripts/verify-package.mjs packages/react-native/artifacts/web-sdk.tgz
+yarn workspace @concordium/rust-bindings pack --out "$PWD/packages/react-native/artifacts/rust-bindings.tgz"
+yarn workspace @concordium/web-sdk pack --out "$PWD/packages/react-native/artifacts/web-sdk.tgz"
+node packages/react-native/scripts/verify-package.mjs bindings packages/react-native/artifacts/rust-bindings.tgz
+node packages/react-native/scripts/verify-package.mjs sdk packages/react-native/artifacts/web-sdk.tgz
 ```
 
-Install the archive from your app directory with
-`npm install /path/to/web-sdk.tgz`, then repeat the platform setup above.
+For a local npm install, set an app-level override for
+`@concordium/rust-bindings` to `file:/absolute/path/to/rust-bindings.tgz` and
+run `npm install /absolute/path/to/web-sdk.tgz`. Then repeat the platform
+setup above.
 Set `CONCORDIUM_NATIVE_TARGETS` to `ios` or `android` for a single-platform
 local archive. The package verifier checks for artifacts from both
 platforms.
 
 For an existing SDK build, regenerate only the native artifacts with
-`yarn workspace @concordium/web-sdk build:native ios,android`.
+`yarn workspace @concordium/rust-bindings build:native ios,android`.

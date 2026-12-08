@@ -74,16 +74,15 @@ Like with the grpc web client, the fourth argument is additional options.
 
 ### Native wallet bindings
 
-Install `@concordium/web-sdk` in a React Native app using Hermes and the New
-Architecture. Run `pod install` for iOS and rebuild your app after installing
-the SDK. Android Gradle and iOS CocoaPods autolink the native module from the
-SDK package. Expo apps use a development or production build with native
-modules.
+Install `@concordium/web-sdk` in an app running React Native 0.76 or later,
+Hermes, and the New Architecture. With the Community CLI, configure the transitive
+`@concordium/rust-bindings` dependency for autolinking and Codegen. Then run
+`pod install` for iOS and rebuild your app. See the
+[React Native installation instructions](../react-native/README.md#install-in-an-app).
 
 Import from `@concordium/web-sdk/react-native` to use the native bindings with
 the default Metro configuration. The SDK bundles its own UTF-8 support for Hermes.
-The root import also includes the legacy synchronous bindings. See
-[Building the app](#building-the-app) for the memory requirements of that import.
+The root import also exposes the synchronous APIs through the linked native module.
 
 ```ts
 import { createIdentityRequest, generateSeedPhrase, seedFromPhrase } from '@concordium/web-sdk/react-native';
@@ -120,70 +119,9 @@ according to your wallet's policy, between 1 and the smaller of 255 and the
 number of available anonymity revokers. Keep the wallet seed in OS-backed
 storage if the identity must survive app restarts. The provider list, verification UI, and retrieving
 the issued identity belong to the app. The native APIs use the device's
-cryptographic randomness and run request generation on a background thread.
+cryptographic randomness and run request generation synchronously on the
+calling JavaScript thread, including when called through the Promise API.
 The async entrypoint also includes identity recovery, HD wallet derivation,
 credential construction and serialization, proofs, and contract schemas.
 In the React Native package condition, these APIs are also available under
-`Native`. The test app uses React Native 0.76.9.
-
-### WASM-backed SDK APIs
-
-To use the SDK in a react native context, it is required to include some polyfills for functionality used in the SDK.
-The list of polyfills to be installed in the project alongside `@concordium/web-sdk` include:
-
-```json
-{
-    ...
-    "dependencies": {
-        "@azure/core-asynciterator-polyfill": "...",
-        "@stardazed/streams-polyfill": "...",
-        "react-native-get-random-values": "...",
-        "react-native-polyfill-globals": "..."
-}
-}
-```
-
-### Installation
-
-```bash
-yarn add @concordium/web-sdk react-native-polyfill-globals react-native-get-random-values @azure/core-asynciterator-polyfill @stardazed/streams-polyfill # or npm install
-npx pod-install # if building for ios, adds native modules from dependencies to project.
-```
-
-### Building the app
-
-Metro needs extra memory to bundle the JavaScript generated from the legacy WASM bindings.
-If the initial build hits the Node heap limit, increase it with `NODE_OPTIONS=--max-old-space-size`.
-
-Example of start script in `package.json`
-
-```json
-{
-    "start": "NODE_OPTIONS=--max-old-space-size=16384 react-native start"
-}
-```
-
-### Adding polyfill to app
-
-```js
-// polyfill.js
-import '@stardazed/streams-polyfill';
-import '@azure/core-asynciterator-polyfill';
-import { polyfill as polyfillCrypto } from 'react-native-polyfill-globals/src/crypto'; // Requires peer dependency `react-native-get-random-values`
-
-polyfillCrypto();
-```
-
-```js
-// index.js
-import { AppRegistry } from 'react-native';
-
-import './polyfill'; // polyfills must be added before ./App
-
-import App from './App';
-import { name as appName } from './app.json';
-
-AppRegistry.registerComponent(appName, () => App);
-```
-
-This ensures the native modules required by the SDK are present.
+`Native`.

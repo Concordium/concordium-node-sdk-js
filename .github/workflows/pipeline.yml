@@ -14,8 +14,7 @@ on:
 env:
   DUMMY: 3 # For cache busting.
   NODE_VERSION: 24.13.1
-  RUST_VERSION: 1.85
-  WASM_PACK_VERSION: 0.13.1
+  RUST_VERSION: '1.89'
 
 jobs:
   deps:
@@ -92,8 +91,7 @@ jobs:
 
       - name: Install rust
         run: |
-          rustup default ${{ env.RUST_VERSION }}
-          cargo +stable install wasm-pack@${{ env.WASM_PACK_VERSION }}
+          rustup toolchain install ${{ env.RUST_VERSION }} --profile minimal --target wasm32-unknown-unknown
 
       - uses: Swatinem/rust-cache@v2
         with:
@@ -317,7 +315,7 @@ jobs:
           rustup component add rustfmt
 
       - name: Format
-        run: cargo fmt -- --color=always --check
+        run: cargo fmt --all -- --color=always --check
 
   rust_lint_clippy:
     name: Rust clippy
@@ -346,7 +344,7 @@ jobs:
             deps/concordium-base/smart-contracts/contracts-common
 
       - name: Run clippy
-        run: cargo clippy --color=always --tests --benches -- -Dclippy::all
+        run: cargo clippy --workspace --locked --color=always --tests --benches -- -Dclippy::all
 
   # The point of this job is to make it easy to add protection rules that require all status checks to pass.
   results:

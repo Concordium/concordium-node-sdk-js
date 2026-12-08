@@ -20,7 +20,7 @@ test('native V1 presentation verification preserves integer attributes as bigint
         ],
     };
     (loadBindings as jest.Mock).mockResolvedValue({
-        verifyPresentationV1: async () => stringify(request),
+        verifyPresentationV1: () => stringify(request),
     });
 
     const presentation = fromJSON({

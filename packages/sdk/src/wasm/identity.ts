@@ -1,6 +1,6 @@
-import * as wasm from '@concordium/rust-bindings/wallet';
+import wasm from '@concordium/rust-bindings/uniffi/wallet';
 
-import type { IdProofInput, IdProofOutput } from '../id/index.js';
+import type { IdProofInput, IdProofOutput, VerifyIdProofInput } from '../id/index.js';
 import { getKeyDerivationNetwork } from '../networkHelpers.js';
 import type {
     ArInfo,
@@ -153,4 +153,9 @@ export function getIdProof(input: IdProofInput): IdProofOutput {
         throw new Error(rawRequest);
     }
     return out;
+}
+
+/** Verifies an identity proof against its statement, challenge and public credential commitments. */
+export function verifyIdProof(input: VerifyIdProofInput): boolean {
+    return wasm.verifyIdProof(JSON.stringify(input));
 }

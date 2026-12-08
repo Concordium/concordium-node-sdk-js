@@ -3,14 +3,14 @@ import { cpSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
+import { moduleDir, npm, prepareGenerator } from './prepare-generator.mjs';
+
 const native = fileURLToPath(new URL('../', import.meta.url));
-const moduleDir = join(native, 'module');
-const sdk = join(native, '../sdk');
+const pkg = join(native, '../rust-bindings');
 const templatesDir = join(native, 'templates');
-const assets = join(sdk, 'lib/react-native');
-const binding = join(sdk, 'lib/esm/react-native/nativeBridge.js');
+const assets = join(pkg, 'lib/react-native');
+const binding = join(pkg, 'react-native.js');
 const podspec = 'ConcordiumNative.podspec';
-const npm = process.platform === 'win32' ? 'npm.cmd' : 'npm';
 
 const requested = process.argv[2] ?? process.env.CONCORDIUM_NATIVE_TARGETS ?? '';
 const targets = new Set(requested.split(',').filter(Boolean));
@@ -44,28 +44,36 @@ function replaceRequired(source, pattern, value) {
 }
 
 rmSync(assets, { force: true, recursive: true });
-rmSync(join(sdk, 'android'), { force: true, recursive: true });
-rmSync(join(sdk, podspec), { force: true });
+rmSync(join(pkg, 'android'), { force: true, recursive: true });
+rmSync(join(pkg, podspec), { force: true });
 copy(join(templatesDir, 'NativeConcordiumNative.ts'), join(assets, 'spec/NativeConcordiumNative.ts'));
-copy(join(sdk, 'src/react-native/nativeBridge.d.ts'), join(dirname(binding), 'nativeBridge.d.ts'));
 writeFileSync(
     binding,
-    `function unavailable() {
-    throw new Error('This SDK build has no React Native artifacts. Use a mobile SDK release or set CONCORDIUM_NATIVE_TARGETS when building locally.');
+    `export function getBindings() {
+    throw new Error('This rust-bindings build has no React Native artifacts. Use a mobile release or set CONCORDIUM_NATIVE_TARGETS when building locally.');
 }
-export const bindings = new Proxy({}, { get: () => unavailable });
 `
 );
 
 if (targets.size) {
-    run(npm, ['ci', '--legacy-peer-deps']);
+    const runtime = prepareGenerator(() => run(npm, ['ci', '--legacy-peer-deps']));
+    const generator = join(runtime, 'crates/ubrn_cli/Cargo.toml');
     for (const target of targets) {
-        run(npm, ['run', `build:${target}`]);
+        run('cargo', [
+            'run',
+            '--quiet',
+            '--locked',
+            '--manifest-path',
+            generator,
+            '--',
+            'build',
+            target,
+            '--release',
+            '--and-generate',
+        ]);
     }
 
-    const runtime = join(moduleDir, 'node_modules/uniffi-bindgen-react-native');
     copy(join(runtime, 'cpp/includes'), join(assets, 'runtime/include'));
-    copy(join(runtime, 'typescript/src'), join(assets, 'runtime/typescript'));
     copy(join(runtime, 'LICENSE'), join(assets, 'runtime/LICENSE'));
     copy(join(moduleDir, 'cpp'), join(assets, 'cpp'));
     copy(join(moduleDir, 'src/NativeConcordiumNative.ts'), join(assets, 'spec/NativeConcordiumNative.ts'));
@@ -81,7 +89,7 @@ if (targets.size) {
     ]);
 
     if (targets.has('ios')) {
-        copy(join(templatesDir, podspec), join(sdk, podspec));
+        copy(join(templatesDir, podspec), join(pkg, podspec));
         copy(join(moduleDir, 'ios/ConcordiumNative.h'), join(assets, 'ios/ConcordiumNative.h'));
         copy(join(moduleDir, 'ios/ConcordiumNative.mm'), join(assets, 'ios/ConcordiumNative.mm'));
         const framework = 'ConcordiumReactNativeFramework.xcframework';
@@ -90,13 +98,10 @@ if (targets.size) {
 
     if (targets.has('android')) {
         const android = join(moduleDir, 'android');
-        for (const path of ['src/main', 'cpp-adapter.cpp', 'proguard-rules.pro']) {
-            copy(join(android, path), join(sdk, 'android', path));
+        for (const path of ['src/main', 'proguard-rules.pro']) {
+            copy(join(android, path), join(pkg, 'android', path));
         }
-        copy(
-            join(templatesDir, 'android/ConcordiumNativePackage.java'),
-            join(sdk, 'android/src/legacy/java/com/concordium/sdk/reactnative/ConcordiumNativePackage.java')
-        );
+        copy(join(templatesDir, 'android/cpp-adapter.cpp'), join(pkg, 'android/cpp-adapter.cpp'));
         const gradle = readFileSync(join(android, 'build.gradle'), 'utf8');
         let stagedGradle = replaceRequired(
             gradle,
@@ -105,25 +110,15 @@ if (targets.size) {
         );
         stagedGradle = replaceRequired(
             stagedGradle,
-            /  externalNativeBuild \{\n    cmake \{\n      path "CMakeLists.txt"\n    \}\n  \}/,
-            `  if (isNewArchitectureEnabled()) {
-    externalNativeBuild {
-      cmake {
-        path "CMakeLists.txt"
-      }
-    }
-  }`
+            /def isNewArchitectureEnabled\(\) \{[^}]*\}/,
+            `def isNewArchitectureEnabled() {
+  if (rootProject.findProperty("newArchEnabled") == "false") {
+    throw new GradleException("ConcordiumNative requires the New Architecture. Enable newArchEnabled in android/gradle.properties and rebuild.")
+  }
+  return true
+}`
         );
-        stagedGradle = replaceRequired(
-            stagedGradle,
-            /"generated\/jni"\n          \]\n      \}/,
-            `"generated/jni"
-          ]
-      } else {
-        java.srcDirs = ["src/legacy/java"]
-      }`
-        );
-        writeFileSync(join(sdk, 'android/build.gradle'), stagedGradle);
+        writeFileSync(join(pkg, 'android/build.gradle'), stagedGradle);
         const cmake = readFileSync(join(android, 'CMakeLists.txt'), 'utf8');
         let relocated = replaceRequired(
             cmake,
@@ -142,7 +137,7 @@ if (targets.size) {
             'cmake_minimum_required(VERSION 3.22)'
         );
         writeFileSync(
-            join(sdk, 'android/CMakeLists.txt'),
+            join(pkg, 'android/CMakeLists.txt'),
             relocated + '\ntarget_link_options(concordium-native PRIVATE "-Wl,-z,max-page-size=16384")\n'
         );
     }

@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## 12.1.1
+
 ### Fixed
 
 - `AccountTransactionV0.getAccountTransactionHash`, `AccountTransactionV1.getAccountTransactionHash` and

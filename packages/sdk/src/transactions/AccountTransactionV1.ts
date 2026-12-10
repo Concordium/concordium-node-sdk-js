@@ -258,8 +258,7 @@ const PREFIX = Buffer.from('00'.repeat(31) + '01', 'hex');
  * @returns the sha256 hash of the serialized block item kind, signatures, header and payload
  */
 export function getAccountTransactionHash(transaction: AccountTransactionV1): Uint8Array {
-    const serializedAccountTransaction = serialize(transaction);
-    return Uint8Array.from(sha256([serializedAccountTransaction]));
+    return Uint8Array.from(sha256([serializeBlockItem(transaction)]));
 }
 
 /**

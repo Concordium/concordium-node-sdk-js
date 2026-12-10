@@ -1,6 +1,7 @@
 import { Buffer } from 'buffer/index.js';
 
-import { CcdAmount, Energy, SequenceNumber } from '../../../src/index.js';
+import { sha256 } from '../../../src/hash.js';
+import { BlockItemKind, CcdAmount, Energy, SequenceNumber } from '../../../src/index.js';
 import { AccountAddress, TransactionExpiry } from '../../../src/pub/types.js';
 import { AccountTransactionV1, Payload } from '../../../src/transactions/index.js';
 
@@ -228,6 +229,16 @@ describe('AccountTransactionV1', () => {
                 const hex = Buffer.from(serialized).toString('hex');
                 expect(hex).toBe(
                     '010001000040893f2e4a230bcbeee24675454c4ca95a2f55fd33f328958b626c6fa368341e07902c9ffe7864c3bee23b2b2300ed0922eb814ea41fdee25035be8cddc5c3980f010001000040620d859224c40160c2bb03dbe84e9f57b8ed17f1a5df28b4e21f10658992531ef27655e6b74b8e47923e1ccb0413d563205e8b6c0cd22b3adce5dc7dc1daf603000149176df18432686c93c61ca89dafbe1cb383bfe6eb3a301ef8907f852643d98d000000000000000100000000000001f400000029000000006553f100d46bbc5fbbbbabb07752d4acb86892d7a2479856d414182f703e21065dad046d03d46bbc5fbbbbabb07752d4acb86892d7a2479856d414182f703e21065dad046d00000000000f4240'
+                );
+            });
+
+            test('getAccountTransactionHash hashes the block item, including the block item kind byte', () => {
+                const hash = AccountTransactionV1.getAccountTransactionHash(transactionWithSponsor);
+                const blockItem = AccountTransactionV1.serializeBlockItem(transactionWithSponsor);
+                expect(blockItem[0]).toBe(BlockItemKind.AccountTransactionV1Kind);
+                expect(Buffer.from(hash)).toEqual(sha256([blockItem]));
+                expect(Buffer.from(hash).toString('hex')).toBe(
+                    'ac379e96d1ba2163489ab6e04245ad52a82f9aa7d0fb3e4c868bc128a4664f9f'
                 );
             });
 

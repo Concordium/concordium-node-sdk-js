@@ -43,4 +43,5 @@ export {
     signAndFinalize,
     serializeBlockItem,
     getAccountTransactionHash,
+    getBlockItemHash,
 } from './finalized.js';

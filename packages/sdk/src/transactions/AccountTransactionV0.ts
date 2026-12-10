@@ -189,6 +189,18 @@ export function calculateEnergyCost(
  * @returns the sha256 hash of the serialized block item kind, signatures, header, type and payload
  */
 export function getAccountTransactionHash(transaction: AccountTransactionV0): Uint8Array {
+    const serializedAccountTransaction = serialize(transaction);
+    return Uint8Array.from(sha256([serializedAccountTransaction]));
+}
+
+/**
+ * Gets the hash of the transaction as a block item. This is the hash the node returns on submission
+ * and uses to look up the transaction (e.g. with `getBlockItemStatus`).
+ *
+ * @param transaction the transaction to hash
+ * @returns the sha256 hash of the serialized block item (block item kind byte followed by the transaction)
+ */
+export function getBlockItemHash(transaction: AccountTransactionV0): Uint8Array {
     return Uint8Array.from(sha256([serializeBlockItem(transaction)]));
 }
 

@@ -2,10 +2,11 @@
 
 ## Unreleased
 
-### Fixed
+### Added
 
-- `AccountTransactionV0.getAccountTransactionHash` (and `Transaction.getAccountTransactionHash` for v0 transactions) now
-  hashes the serialized block item, including the block item kind byte, so it matches the transaction hash used by the node.
+- `AccountTransactionV0.getBlockItemHash` and `Transaction.getBlockItemHash`, which hash the serialized block item
+  (including the block item kind byte). This is the hash the node returns on submission and uses to look up a
+  transaction, unlike `getAccountTransactionHash` for v0 transactions.
 
 ## 12.1.0
 

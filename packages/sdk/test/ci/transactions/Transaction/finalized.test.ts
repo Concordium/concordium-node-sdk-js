@@ -1,4 +1,5 @@
 import assert from 'node:assert';
+import { createHash } from 'node:crypto';
 
 import {
     AccountAddress,
@@ -145,6 +146,23 @@ describe('Transaction.Finalized', () => {
                 expect(deserialized.transaction.header.expiry.expiryEpochSeconds).toBe(1700000000n);
                 expect(AccountAddress.equals(deserialized.transaction.header.sponsor!, sponsorAddress)).toBe(true);
             }
+        });
+    });
+
+    describe('getBlockItemHash', () => {
+        test('is the sha256 of the serialized block item', async () => {
+            const tx = Transaction.transfer({
+                amount: CcdAmount.fromMicroCcd(1000000n),
+                toAddress: recipientAddress,
+            })
+                .addMetadata(metadata)
+                .build();
+            const finalized = Transaction.finalize(
+                await Transaction.sign(tx, buildBasicAccountSigner(TEST_KEY_SINGLE))
+            );
+
+            const expected = createHash('sha256').update(Transaction.serializeBlockItem(finalized)).digest();
+            expect(Buffer.from(Transaction.getBlockItemHash(finalized))).toEqual(expected);
         });
     });
 

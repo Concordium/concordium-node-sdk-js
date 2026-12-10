@@ -1,3 +1,4 @@
+import { sha256 } from '../../hash.js';
 import { AccountSigner } from '../../signHelpers.js';
 import { AccountTransactionV0, AccountTransactionV1, Payload, Transaction } from '../index.js';
 import { type Signable, type SignableV0, type SignableV1, sign } from './signable.js';
@@ -106,4 +107,14 @@ export function serializeBlockItem(transaction: Finalized): Uint8Array {
         case 1:
             return AccountTransactionV1.serializeBlockItem(transaction);
     }
+}
+
+/**
+ * Gets the hash of a _finalized_ transaction as a block item. This is the hash the node returns on
+ * submission and uses to look up the transaction (e.g. with `getBlockItemStatus`).
+ * @param transaction the signed transaction to hash
+ * @returns the sha256 hash of the serialized block item
+ */
+export function getBlockItemHash(transaction: Finalized): Uint8Array {
+    return Uint8Array.from(sha256([serializeBlockItem(transaction)]));
 }

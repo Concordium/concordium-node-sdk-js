@@ -68,7 +68,8 @@ describe('AccountTransactionV0', () => {
         test('produces fixed hash output', () => {
             const hash = AccountTransactionV0.getAccountTransactionHash(transaction);
             const hex = Buffer.from(hash).toString('hex');
-            expect(hex).toBe('a86a51b1e1eed094a552447ce49bf20bd06817b7259f5c49f82f384d65ddf8c6');
+            // The node hashes the whole block item: block item kind byte (0x00) followed by the transaction.
+            expect(hex).toBe('d6c3e2190209a84a5f32fec5091716644a10ea607f3a202ed71aae4910db454c');
         });
 
         test('same transaction produces same hash', () => {

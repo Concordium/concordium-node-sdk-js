@@ -1,5 +1,6 @@
 import assert from 'node:assert';
 
+import { sha256 } from '../../../../src/hash.js';
 import {
     AccountAddress,
     AccountInfo,
@@ -167,6 +168,40 @@ describe('Transaction.Finalized', () => {
             expect(hash1).toEqual(hash2);
             expect(hash1).toBeInstanceOf(Uint8Array);
             expect(hash1.length).toBe(32);
+        });
+
+        test('v0 hash matches the hash of the serialized block item', async () => {
+            const tx = Transaction.transfer({
+                amount: CcdAmount.fromMicroCcd(1000000n),
+                toAddress: recipientAddress,
+            })
+                .addMetadata(metadata)
+                .build();
+
+            const signer = buildBasicAccountSigner(TEST_KEY_SINGLE);
+            const finalized = Transaction.finalize(await Transaction.sign(tx, signer));
+
+            const hash = Transaction.getAccountTransactionHash(finalized);
+            expect(hash).toEqual(Uint8Array.from(sha256([Transaction.serializeBlockItem(finalized)])));
+        });
+
+        test('v1 (sponsored) hash matches the hash of the serialized block item', async () => {
+            const sponsorAddress = AccountAddress.fromBase58('4ZJBYQbVp3zVZyjCXfZAAYBVkJMyVj8UKUNj9ox5YqTCBdBq2M');
+            const tx = Transaction.transfer({
+                amount: CcdAmount.fromMicroCcd(1000000n),
+                toAddress: recipientAddress,
+            })
+                .addMetadata(metadata)
+                .addSponsor(sponsorAddress, 1)
+                .build();
+
+            const signer = buildBasicAccountSigner(TEST_KEY_SINGLE);
+            const signed = await Transaction.sign(tx, signer);
+            assert(signed.version === 1);
+            const finalized = Transaction.finalize(await Transaction.sponsor(signed, signer));
+
+            const hash = Transaction.getAccountTransactionHash(finalized);
+            expect(hash).toEqual(Uint8Array.from(sha256([Transaction.serializeBlockItem(finalized)])));
         });
 
         test('returns different hash for different transactions', async () => {

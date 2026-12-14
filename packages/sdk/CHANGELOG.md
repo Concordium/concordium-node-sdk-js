@@ -39,6 +39,15 @@
 - Return errors for invalid credential key or signature inputs and failed
   Web3 ID proof creation in the shared Rust code.
 
+## 12.1.1
+
+### Fixed
+
+- `AccountTransactionV0.getAccountTransactionHash`, `AccountTransactionV1.getAccountTransactionHash` and
+  `Transaction.getAccountTransactionHash` now hash the serialized block item, including the block item kind byte. The
+  returned hash now matches the transaction hash used by the node (e.g. returned by `sendTransaction` and accepted by
+  `getBlockItemStatus`). Previously the kind byte was left out, so the returned hash never appeared on chain.
+
 ## 12.1.0
 
 ### Added

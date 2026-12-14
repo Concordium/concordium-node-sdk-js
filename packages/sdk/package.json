@@ -32,11 +32,6 @@
             "bun": "./src/index.ts",
             "default": "./lib/esm/index.js"
         },
-        "./react-native": {
-            "types": "./lib/esm/pub/react-native.d.ts",
-            "react-native": "./lib/min/react-native/pub/react-native.js",
-            "default": "./lib/esm/pub/react-native.js"
-        },
         "./nodejs": {
             "types": "./lib/esm/pub/nodejs.d.ts",
             "bun": "./src/pub/nodejs.ts",
@@ -67,8 +62,7 @@
     "files": [
         "/src/**/*",
         "/lib/esm/**/*",
-        "/lib/min/**/*",
-        "/react-native.js"
+        "/lib/min/**/*"
     ],
     "devDependencies": {
         "@babel/core": "^7.25.2",

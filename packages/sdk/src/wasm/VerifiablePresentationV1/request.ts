@@ -1,4 +1,4 @@
-import wasm from '@concordium/rust-bindings/uniffi/wallet';
+import * as wasm from '@concordium/rust-bindings/uniffi/wallet';
 import { Buffer } from 'buffer/index.js';
 import JSONBig from 'json-bigint';
 
@@ -147,7 +147,7 @@ export function createAnchor(
             {}
         );
     }
-    return wasm.createVerificationRequestV1Anchor(JSONBig.stringify(input));
+    return new Uint8Array(wasm.createVerificationRequestV1Anchor(JSONBig.stringify(input)));
 }
 
 /**
@@ -167,7 +167,7 @@ export function computeAnchorHash(context: Context, subjectClaims: SubjectClaims
         context: requestContextToJSON(context),
         subjectClaims,
     };
-    return wasm.computeVerificationRequestV1AnchorHash(JSONBig.stringify(input));
+    return new Uint8Array(wasm.computeVerificationRequestV1AnchorHash(JSONBig.stringify(input)));
 }
 
 /**

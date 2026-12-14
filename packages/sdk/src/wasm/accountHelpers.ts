@@ -1,6 +1,6 @@
-import wasm from '@concordium/rust-bindings/uniffi/wallet';
+import * as wasm from '@concordium/rust-bindings/uniffi/wallet';
 
-import { GenerateBakerKeysOutput } from '../types.js';
+import { BakerKeysWithProofs, GenerateBakerKeysOutput } from '../types.js';
 import * as AccountAddress from '../types/AccountAddress.js';
 
 /**
@@ -15,4 +15,9 @@ export function generateBakerKeys(account: AccountAddress.Type): GenerateBakerKe
     } catch (e) {
         throw new Error(rawKeys);
     }
+}
+
+/** Generates validator public keys and ownership proofs for a test fixture. */
+export function generateValidatorKeyFixture(account: AccountAddress.Type): BakerKeysWithProofs {
+    return JSON.parse(wasm.generateValidatorKeyFixture(AccountAddress.toBase58(account)));
 }

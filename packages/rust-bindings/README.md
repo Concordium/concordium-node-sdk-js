@@ -18,11 +18,14 @@ imports and CommonJS `require` are supported on desktop. The
 ```js
 import { serializeTypeValue } from '@concordium/rust-bindings/dapp';
 
-const hex = serializeTypeValue('256', '05'); // 0001000000000000
+const hex = serializeTypeValue('256', '05', undefined); // 0001000000000000
 ```
 
 ## Upgrade to 5.0
 
+- Binding functions use UniFFI signatures. Wallet derivation takes seed and path
+  records and returns `ArrayBuffer` values. Use the SDK to retain the existing
+  SDK-level signatures and types when upgrading.
 - Replace `/bundler` and `/bundler/dapp` with `/dapp`, and `/bundler/wallet`
   with `/wallet`. Remove aliases pointing to those bundler paths. The browser
   entries include their WASM, so remove WASM plugins and async WebAssembly
@@ -41,7 +44,7 @@ const hex = serializeTypeValue('256', '05'); // 0001000000000000
   `CountryCode3`. For plain JavaScript records, drop `.free()` calls and use
   `String(numeric).padStart(3, '0')` for `CountryCode.numeric_str()`.
 - React Native consumers must build and link the native module. Follow the
-  [React Native installation and upgrade instructions](../react-native/README.md#install-in-an-app).
+  [React Native installation and upgrade instructions](./react-native/README.md#install-in-an-app).
 
 ## Build from source
 
@@ -53,8 +56,12 @@ rustup toolchain install 1.89 --profile minimal --target wasm32-unknown-unknown
 yarn workspace @concordium/rust-bindings build:uniffi-wasm
 ```
 
-Pass `dapp` or `wallet` to rebuild one component. The build uses Binaryen and
-wasm-bindgen 0.2.130. It can install the matching wasm-bindgen CLI with stable
+Pass `dapp` or `wallet` to rebuild one component. The build uses Bash, Binaryen,
+and wasm-bindgen 0.2.130. It can install the matching wasm-bindgen CLI with stable
 Rust. Set `CONCORDIUM_WASM_BINDGEN` to use an existing executable of that version.
-The [mobile build instructions](../react-native/README.md#build-and-pack-from-source)
+The browser build enables only `schema` for `dapp` and only `wallet` for the wallet
+entry. Run `yarn workspace @concordium/rust-bindings check:browser-bundles`
+after building both entries. Mobile builds enable both Cargo features.
+
+The [mobile build instructions](./react-native/README.md#build-and-pack-from-source)
 cover building and packaging the iOS and Android artifacts.

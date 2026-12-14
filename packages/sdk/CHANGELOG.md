@@ -5,11 +5,9 @@
 ### Added
 
 - Synchronous `generateSeedPhrase`, `generateIdentitySeed`, and
-  `verifyIdProof` for Node.js and browser SDK consumers.
-- Native React Native wallet operations through `@concordium/web-sdk/react-native`
-  and the root export `Native`. The async APIs cover mnemonic setup, identity
-  issuance and recovery, HD derivation, account credentials, identity and Web3 ID
-  proofs, contract schemas, and public validator-key fixtures.
+  `verifyIdProof` on Node.js, browsers, and React Native.
+- Synchronous helpers for unsigned credential creation, credential deployment
+  details and decoding, and public validator-key fixtures.
 - The React Native identity quickstart shows how to fetch Testnet provider
   information and chain cryptographic parameters.
 
@@ -17,16 +15,13 @@
 
 - React Native requires 0.76 or later, Hermes, and the New Architecture.
   Configure the SDK’s transitive `@concordium/rust-bindings` dependency for
-  autolinking and Codegen. See the [React Native installation guide](../react-native/README.md#install-in-an-app).
+  autolinking and Codegen. See the [React Native installation guide](../rust-bindings/react-native/README.md#install-in-an-app).
 
 ### Changed
 
 - Updated `@concordium/rust-bindings` to 5.0.0. The Node.js and browser
   bindings initialize UniFFI WASM during import and preserve synchronous SDK calls.
-- Both React Native entry points use the linked UniFFI module and build with
-  stock Metro. The `/react-native` and `Native` APIs retain their Promise
-  return types. Identity request and proof generation check cancellation before
-  entering the native call.
+- Metro selects the linked UniFFI module for the SDK's shared synchronous API.
 - React Native bundles include UTF-8 encoding and decoding, so apps can import
   the SDK without a UTF-8 polyfill.
 

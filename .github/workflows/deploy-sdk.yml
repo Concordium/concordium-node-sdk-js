@@ -88,7 +88,6 @@ jobs:
             packages/sdk/lib
             packages/sdk/src
             packages/sdk/package.json
-            packages/sdk/react-native.js
             packages/sdk/README.md
 
       - name: Store typedoc
@@ -146,7 +145,7 @@ jobs:
       - name: Pack and verify the npm release
         run: |
           yarn workspace @concordium/web-sdk pack --out ../../web-sdk.tgz
-          node packages/react-native/scripts/verify-package.mjs sdk web-sdk.tgz
+          node packages/rust-bindings/react-native/scripts/verify-package.mjs sdk web-sdk.tgz
 
       - name: Publish to NPM
         run: |

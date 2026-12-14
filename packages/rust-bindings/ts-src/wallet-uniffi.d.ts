@@ -1,121 +1,75 @@
-export function computeVerificationAuditV1AnchorHash(input: string): Uint8Array;
-export function computeVerificationRequestV1AnchorHash(input: string): Uint8Array;
+export function computeVerificationAuditV1AnchorHash(input: string): ArrayBuffer;
+export function computeVerificationRequestV1AnchorHash(input: string): ArrayBuffer;
 export function createIdProof(rawInput: string): string;
-export function createIdRequestV1(input: string): string;
-export function createIdentityRecoveryRequest(input: string): string;
+export function createIdentityRequest(
+    seed: string,
+    network: string,
+    identityIndex: number,
+    parametersJson: string
+): string;
+export function createIdentityRequestWithKeys(input: string): string;
+export function createIdentityRecoveryRequest(
+    seed: string,
+    network: string,
+    identityIndex: number,
+    input: string
+): string;
+export function createIdentityRecoveryRequestWithKeys(input: string): string;
 export function createPresentationV1(input: string): string;
 export function createUnsignedCredentialV1(input: string): string;
-export function createVerificationAuditV1Anchor(input: string): Uint8Array;
-export function createVerificationRequestV1Anchor(input: string): Uint8Array;
+export function createVerificationAuditV1Anchor(input: string): ArrayBuffer;
+export function createVerificationRequestV1Anchor(input: string): ArrayBuffer;
 export function createWeb3IdProof(rawInput: string): string;
 export function deserializeCredentialDeployment(serialized: string): string;
 export function generateBakerKeys(sender: string): string;
 export function generateIdentitySeed(): string;
-export function generateMnemonicEntropy(): Uint8Array;
+export function generateMnemonicEntropy(): ArrayBuffer;
 export function generateUnsignedCredential(input: string): string;
-export function getAccountPublicKey(
-    seedAsHex: string,
-    rawNet: string,
-    identityProviderIndex: number,
-    identityIndex: number,
-    credentialCounter: number
-): string;
-export function getAccountSigningKey(
-    seedAsHex: string,
-    rawNet: string,
-    identityProviderIndex: number,
-    identityIndex: number,
-    credentialCounter: number
-): string;
+export function generateValidatorKeyFixture(account: string): string;
+export interface WalletSeed {
+    seed: string;
+    network: string;
+}
+export interface IdentityPath {
+    provider: number;
+    index: number;
+}
+export interface CredentialIssuer {
+    index: bigint;
+    subindex: bigint;
+}
+export function getAccountPublicKey(seed: WalletSeed, path: IdentityPath, counter: number): ArrayBuffer;
+export function getAccountSigningKey(seed: WalletSeed, path: IdentityPath, counter: number): ArrayBuffer;
 export function getAttributeCommitmentRandomness(
-    seedAsHex: string,
-    rawNet: string,
-    identityProviderIndex: number,
-    identityIndex: number,
-    credentialCounter: number,
+    seed: WalletSeed,
+    path: IdentityPath,
+    counter: number,
     attribute: number
-): string;
+): ArrayBuffer;
 export function getCredentialId(
-    seedAsHex: string,
-    rawNet: string,
-    identityProviderIndex: number,
-    identityIndex: number,
-    credentialCounter: number,
-    rawOnChainCommitmentKey: string
-): string;
+    seed: WalletSeed,
+    path: IdentityPath,
+    counter: number,
+    commitmentKey: string
+): ArrayBuffer;
 export function getDeploymentDetails(signatures: string[], unsignedInfo: string, expiry: bigint): string;
 export function getDeploymentInfo(signatures: string[], unsignedInfo: string): string;
-export function getIdCredSec(
-    seedAsHex: string,
-    rawNet: string,
-    identityProviderIndex: number,
-    identityIndex: number
-): string;
-export function getPrfKey(
-    seedAsHex: string,
-    rawNet: string,
-    identityProviderIndex: number,
-    identityIndex: number
-): string;
-export function getSignatureBlindingRandomness(
-    seedAsHex: string,
-    rawNet: string,
-    identityProviderIndex: number,
-    identityIndex: number
-): string;
-export function getVerifiableCredentialBackupEncryptionKey(seedAsHex: string, rawNet: string): string;
+export function getIdCredSec(seed: WalletSeed, path: IdentityPath): ArrayBuffer;
+export function getPrfKey(seed: WalletSeed, path: IdentityPath): ArrayBuffer;
+export function getSignatureBlindingRandomness(seed: WalletSeed, path: IdentityPath): ArrayBuffer;
+export function getVerifiableCredentialBackupEncryptionKey(seed: WalletSeed): ArrayBuffer;
 export function getVerifiableCredentialPublicKey(
-    seedAsHex: string,
-    rawNet: string,
-    issuerIndex: bigint,
-    issuerSubindex: bigint,
-    verifiableCredentialIndex: number
-): string;
+    seed: WalletSeed,
+    issuer: CredentialIssuer,
+    index: number
+): ArrayBuffer;
 export function getVerifiableCredentialSigningKey(
-    seedAsHex: string,
-    rawNet: string,
-    issuerIndex: bigint,
-    issuerSubindex: bigint,
-    verifiableCredentialIndex: number
-): string;
-export function serializeCredentialDeploymentPayload(signatures: string[], unsignedInfo: string): Uint8Array;
+    seed: WalletSeed,
+    issuer: CredentialIssuer,
+    index: number
+): ArrayBuffer;
+export function serializeCredentialDeploymentPayload(signatures: string[], unsignedInfo: string): ArrayBuffer;
 export function verifyIdProof(input: string): boolean;
 export function verifyPresentation(input: string): string;
 export function verifyPresentationV1(input: string): string;
 export function verifyWeb3IdCredentialSignature(rawInput: string): boolean;
-
-declare const bindings: {
-    computeVerificationAuditV1AnchorHash: typeof computeVerificationAuditV1AnchorHash;
-    computeVerificationRequestV1AnchorHash: typeof computeVerificationRequestV1AnchorHash;
-    createIdProof: typeof createIdProof;
-    createIdRequestV1: typeof createIdRequestV1;
-    createIdentityRecoveryRequest: typeof createIdentityRecoveryRequest;
-    createPresentationV1: typeof createPresentationV1;
-    createUnsignedCredentialV1: typeof createUnsignedCredentialV1;
-    createVerificationAuditV1Anchor: typeof createVerificationAuditV1Anchor;
-    createVerificationRequestV1Anchor: typeof createVerificationRequestV1Anchor;
-    createWeb3IdProof: typeof createWeb3IdProof;
-    deserializeCredentialDeployment: typeof deserializeCredentialDeployment;
-    generateBakerKeys: typeof generateBakerKeys;
-    generateIdentitySeed: typeof generateIdentitySeed;
-    generateMnemonicEntropy: typeof generateMnemonicEntropy;
-    generateUnsignedCredential: typeof generateUnsignedCredential;
-    getAccountPublicKey: typeof getAccountPublicKey;
-    getAccountSigningKey: typeof getAccountSigningKey;
-    getAttributeCommitmentRandomness: typeof getAttributeCommitmentRandomness;
-    getCredentialId: typeof getCredentialId;
-    getDeploymentDetails: typeof getDeploymentDetails;
-    getDeploymentInfo: typeof getDeploymentInfo;
-    getIdCredSec: typeof getIdCredSec;
-    getPrfKey: typeof getPrfKey;
-    getSignatureBlindingRandomness: typeof getSignatureBlindingRandomness;
-    getVerifiableCredentialBackupEncryptionKey: typeof getVerifiableCredentialBackupEncryptionKey;
-    getVerifiableCredentialPublicKey: typeof getVerifiableCredentialPublicKey;
-    getVerifiableCredentialSigningKey: typeof getVerifiableCredentialSigningKey;
-    serializeCredentialDeploymentPayload: typeof serializeCredentialDeploymentPayload;
-    verifyIdProof: typeof verifyIdProof;
-    verifyPresentation: typeof verifyPresentation;
-    verifyPresentationV1: typeof verifyPresentationV1;
-    verifyWeb3IdCredentialSignature: typeof verifyWeb3IdCredentialSignature;
-};
-export default bindings;

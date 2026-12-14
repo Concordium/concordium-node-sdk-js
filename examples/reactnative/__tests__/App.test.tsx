@@ -13,16 +13,11 @@ jest.mock('@concordium/web-sdk', () => ({
             return [];
         }
     },
-    Native: {
-        displayTypeSchemaTemplate: () => Promise.resolve('{"keys":[]}'),
-    },
+    displayTypeSchemaTemplate: () => '{"keys":[]}',
     getSignature: () => Promise.resolve('test signature'),
-}));
-
-jest.mock('@concordium/web-sdk/react-native', () => ({
     ConcordiumHdWallet: {
         fromHex: () => ({
-            getAccountPublicKey: () => Promise.resolve(Buffer.from('aabb', 'hex')),
+            getAccountPublicKey: () => Buffer.from('aabb', 'hex'),
         }),
     },
 }));
@@ -40,7 +35,7 @@ afterEach(() => {
     jest.restoreAllMocks();
 });
 
-it('displays the results of the asynchronous wallet and schema calls', async () => {
+it('displays the results of the synchronous wallet and schema calls', async () => {
     jest.spyOn(console, 'log').mockImplementation(() => {});
     let app: ReturnType<typeof create>;
     await act(async () => {

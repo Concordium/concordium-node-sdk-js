@@ -1,5 +1,9 @@
-import { ConcordiumGRPCWebClient, Native, getSignature } from '@concordium/web-sdk';
-import { ConcordiumHdWallet } from '@concordium/web-sdk/react-native';
+import {
+    ConcordiumGRPCWebClient,
+    ConcordiumHdWallet,
+    displayTypeSchemaTemplate,
+    getSignature,
+} from '@concordium/web-sdk';
 import * as ed from '@noble/ed25519';
 import { Buffer } from 'buffer/';
 import React, { useEffect, useState } from 'react';
@@ -11,12 +15,14 @@ import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
 // Public fixture for the example. Never use this seed for a funded account.
 const WALLET_SEED =
     'c70040111e6f32891c142ce7ce35fb5e52d5c5a97e1afc5e5628f032c65c288e5fd737432910ed1870ba818025813e4bab0dff727b9b6709ae7ed1264dae3b46';
-const SCHEMA = Buffer.from('FAACAAAABAAAAGtleXMQAR4gAAAADgAAAGF1eGlsaWFyeV9kYXRhEAEC', 'base64');
+const SCHEMA = Uint8Array.from(
+    Buffer.from('FAACAAAABAAAAGtleXMQAR4gAAAADgAAAGF1eGlsaWFyeV9kYXRhEAEC', 'base64')
+).buffer;
 
-async function runNativeExamples() {
+function runNativeExamples() {
     const wallet = ConcordiumHdWallet.fromHex(WALLET_SEED, 'Testnet');
-    const publicKey = await wallet.getAccountPublicKey(0, 0, 0);
-    const schemaTemplate = await Native.displayTypeSchemaTemplate(SCHEMA);
+    const publicKey = wallet.getAccountPublicKey(0, 0, 0);
+    const schemaTemplate = displayTypeSchemaTemplate(SCHEMA);
     return { publicKey: publicKey.toString('hex'), schemaTemplate };
 }
 
@@ -38,23 +44,17 @@ async function logSignatureExample() {
 }
 
 function App() {
-    const [result, setResult] = useState<Awaited<ReturnType<typeof runNativeExamples>>>();
+    const [result, setResult] = useState<ReturnType<typeof runNativeExamples>>();
     const [error, setError] = useState<string>();
 
     useEffect(() => {
-        let active = true;
-        runNativeExamples()
-            .then((value) => {
-                if (active) setResult(value);
-            })
-            .catch((reason: unknown) => {
-                if (active) setError(reason instanceof Error ? reason.message : String(reason));
-            });
+        try {
+            setResult(runNativeExamples());
+        } catch (reason) {
+            setError(reason instanceof Error ? reason.message : String(reason));
+        }
         logTestnetExamples().catch(console.error);
         logSignatureExample().catch(console.error);
-        return () => {
-            active = false;
-        };
     }, []);
 
     return (

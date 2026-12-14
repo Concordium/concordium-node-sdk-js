@@ -11,4 +11,5 @@ Webpack's `asyncWebAssembly` setting if you only enabled them for this SDK.
 Direct Rust bindings users can import `@concordium/rust-bindings/dapp` for
 schemas or `@concordium/rust-bindings/wallet` for wallet operations. If your
 app only needs schema operations, the SDK's `@concordium/web-sdk/schema`
-entry point loads only the schema bindings.
+entry point loads only the schema bindings. The SDK's `@concordium/web-sdk/wasm` entry point exposes
+wallet operations independently of the schema bindings.

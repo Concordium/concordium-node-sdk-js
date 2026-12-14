@@ -50,18 +50,3 @@ export function serializeReceiveContractParameters(
     verboseErrorMessage?: boolean
 ): string;
 export function serializeTypeValue(value: string, schema: string, verboseErrorMessage?: boolean): string;
-
-declare const bindings: {
-    deserializeInitError: typeof deserializeInitError;
-    deserializeReceiveError: typeof deserializeReceiveError;
-    deserializeReceiveReturnValue: typeof deserializeReceiveReturnValue;
-    deserializeState: typeof deserializeState;
-    deserializeTypeValue: typeof deserializeTypeValue;
-    displayTypeSchemaTemplate: typeof displayTypeSchemaTemplate;
-    getInitContractParameterSchema: typeof getInitContractParameterSchema;
-    getReceiveContractParameterSchema: typeof getReceiveContractParameterSchema;
-    serializeInitContractParameters: typeof serializeInitContractParameters;
-    serializeReceiveContractParameters: typeof serializeReceiveContractParameters;
-    serializeTypeValue: typeof serializeTypeValue;
-};
-export default bindings;

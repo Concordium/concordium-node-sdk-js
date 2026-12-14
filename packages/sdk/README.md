@@ -78,15 +78,14 @@ Install `@concordium/web-sdk` in an app running React Native 0.76 or later,
 Hermes, and the New Architecture. With the Community CLI, configure the transitive
 `@concordium/rust-bindings` dependency for autolinking and Codegen. Then run
 `pod install` for iOS and rebuild your app. See the
-[React Native installation instructions](../react-native/README.md#install-in-an-app).
+[React Native installation instructions](../rust-bindings/react-native/README.md#install-in-an-app).
 
-Import from `@concordium/web-sdk/react-native` to use the native bindings with
-the default Metro configuration. The SDK bundles its own UTF-8 support for Hermes.
-The root import also exposes the synchronous APIs through the linked native module.
+Import from `@concordium/web-sdk` using the default Metro configuration. Metro
+loads the native bindings, and the SDK bundles its own UTF-8 support for Hermes.
 
 ```ts
-import { createIdentityRequest, generateSeedPhrase, seedFromPhrase } from '@concordium/web-sdk/react-native';
-import type { CryptographicParameters, IdentityRequestInput, Versioned } from '@concordium/web-sdk/react-native';
+import { createIdentityRequest, generateSeedPhrase, seedFromPhrase } from '@concordium/web-sdk';
+import type { CryptographicParameters, IdentityRequestInput, Versioned } from '@concordium/web-sdk';
 
 type Provider = Pick<IdentityRequestInput, 'ipInfo' | 'arsInfos'>;
 
@@ -108,10 +107,10 @@ async function getTestnetProviderParameters(providerId: number, arThreshold: num
     return { ipInfo: provider.ipInfo, arsInfos: provider.arsInfos, arThreshold, globalContext: parameters.value };
 }
 
-const phrase = await generateSeedPhrase();
+const phrase = generateSeedPhrase();
 const seed = seedFromPhrase(phrase);
 const parameters = await getTestnetProviderParameters(selectedProviderId, arThreshold);
-const request = await createIdentityRequest({ ...parameters, seed, net: 'Testnet', identityIndex: 0 });
+const request = createIdentityRequest({ ...parameters, seed, net: 'Testnet', identityIndex: 0 });
 ```
 
 `selectedProviderId` is the Testnet provider the user chooses. Set `arThreshold`
@@ -120,8 +119,4 @@ number of available anonymity revokers. Keep the wallet seed in OS-backed
 storage if the identity must survive app restarts. The provider list, verification UI, and retrieving
 the issued identity belong to the app. The native APIs use the device's
 cryptographic randomness and run request generation synchronously on the
-calling JavaScript thread, including when called through the Promise API.
-The async entrypoint also includes identity recovery, HD wallet derivation,
-credential construction and serialization, proofs, and contract schemas.
-In the React Native package condition, these APIs are also available under
-`Native`.
+calling JavaScript thread.

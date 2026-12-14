@@ -1,4 +1,5 @@
-import wasm from '@concordium/rust-bindings/uniffi/wallet';
+import { type IdentityPath, type WalletSeed } from '@concordium/rust-bindings/uniffi/wallet';
+import * as wallet from '@concordium/rust-bindings/uniffi/wallet';
 import { Buffer } from 'buffer/index.js';
 
 import { getKeyDerivationNetwork } from '../networkHelpers.js';
@@ -17,48 +18,39 @@ export class ConcordiumHdWallet {
 
     static fromHex(seedAsHex: string, network: Network): ConcordiumHdWallet {
         if (seedAsHex.length !== 128) {
-            throw new Error('The provided seed ' + seedAsHex + ' is invalid as its length was not 128');
+            throw new Error('The seed must contain 128 hex characters');
         }
         if (!isHex(seedAsHex)) {
-            throw new Error('The provided seed ' + seedAsHex + ' does not represent a hexidecimal value');
+            throw new Error('The seed must be encoded as hex');
         }
         return new ConcordiumHdWallet(seedAsHex, network);
     }
-    /**
-     * The network used for key derivation (the BIP-44 coin type): `'Mainnet'` (919) for mainnet, `'Testnet'` (1) for
-     * every other network. See {@linkcode getKeyDerivationNetwork}.
-     */
-    private keyDerivationNetwork: 'Testnet' | 'Mainnet';
+    private readonly seed: WalletSeed;
 
-    private constructor(
-        private seedAsHex: string,
-        network: Network
-    ) {
-        this.keyDerivationNetwork = getKeyDerivationNetwork(network);
+    private constructor(seed: string, network: Network) {
+        this.seed = { seed, network: getKeyDerivationNetwork(network) };
+    }
+
+    private static identityPath(provider: number, index: number): IdentityPath {
+        return { provider: provider >>> 0, index: index >>> 0 };
     }
 
     getAccountSigningKey(identityProviderIndex: number, identityIndex: number, credentialCounter: number): Buffer {
         return Buffer.from(
-            wasm.getAccountSigningKey(
-                this.seedAsHex,
-                this.keyDerivationNetwork,
-                identityProviderIndex,
-                identityIndex,
-                credentialCounter
-            ),
-            'hex'
+            wallet.getAccountSigningKey(
+                this.seed,
+                ConcordiumHdWallet.identityPath(identityProviderIndex, identityIndex),
+                credentialCounter >>> 0
+            )
         );
     }
     getAccountPublicKey(identityProviderIndex: number, identityIndex: number, credentialCounter: number): Buffer {
         return Buffer.from(
-            wasm.getAccountPublicKey(
-                this.seedAsHex,
-                this.keyDerivationNetwork,
-                identityProviderIndex,
-                identityIndex,
-                credentialCounter
-            ),
-            'hex'
+            wallet.getAccountPublicKey(
+                this.seed,
+                ConcordiumHdWallet.identityPath(identityProviderIndex, identityIndex),
+                credentialCounter >>> 0
+            )
         );
     }
 
@@ -69,41 +61,33 @@ export class ConcordiumHdWallet {
         { onChainCommitmentKey }: Pick<CryptographicParameters, 'onChainCommitmentKey'>
     ): Buffer {
         return Buffer.from(
-            wasm.getCredentialId(
-                this.seedAsHex,
-                this.keyDerivationNetwork,
-                identityProviderIndex,
-                identityIndex,
-                credentialCounter,
+            wallet.getCredentialId(
+                this.seed,
+                ConcordiumHdWallet.identityPath(identityProviderIndex, identityIndex),
+                credentialCounter & 255,
                 onChainCommitmentKey
-            ),
-            'hex'
+            )
         );
     }
 
     getPrfKey(identityProviderIndex: number, identityIndex: number): Buffer {
         return Buffer.from(
-            wasm.getPrfKey(this.seedAsHex, this.keyDerivationNetwork, identityProviderIndex, identityIndex),
-            'hex'
+            wallet.getPrfKey(this.seed, ConcordiumHdWallet.identityPath(identityProviderIndex, identityIndex))
         );
     }
 
     getIdCredSec(identityProviderIndex: number, identityIndex: number): Buffer {
         return Buffer.from(
-            wasm.getIdCredSec(this.seedAsHex, this.keyDerivationNetwork, identityProviderIndex, identityIndex),
-            'hex'
+            wallet.getIdCredSec(this.seed, ConcordiumHdWallet.identityPath(identityProviderIndex, identityIndex))
         );
     }
 
     getSignatureBlindingRandomness(identityProviderIndex: number, identityIndex: number): Buffer {
         return Buffer.from(
-            wasm.getSignatureBlindingRandomness(
-                this.seedAsHex,
-                this.keyDerivationNetwork,
-                identityProviderIndex,
-                identityIndex
-            ),
-            'hex'
+            wallet.getSignatureBlindingRandomness(
+                this.seed,
+                ConcordiumHdWallet.identityPath(identityProviderIndex, identityIndex)
+            )
         );
     }
     getAttributeCommitmentRandomness(
@@ -113,48 +97,36 @@ export class ConcordiumHdWallet {
         attribute: AttributesKeys
     ): Buffer {
         return Buffer.from(
-            wasm.getAttributeCommitmentRandomness(
-                this.seedAsHex,
-                this.keyDerivationNetwork,
-                identityProviderIndex,
-                identityIndex,
-                credentialCounter,
-                attribute
-            ),
-            'hex'
+            wallet.getAttributeCommitmentRandomness(
+                this.seed,
+                ConcordiumHdWallet.identityPath(identityProviderIndex, identityIndex),
+                credentialCounter >>> 0,
+                attribute & 255
+            )
         );
     }
 
     getVerifiableCredentialSigningKey(issuer: ContractAddress.Type, verifiableCredentialIndex: number): Buffer {
         return Buffer.from(
-            wasm.getVerifiableCredentialSigningKey(
-                this.seedAsHex,
-                this.keyDerivationNetwork,
-                issuer.index,
-                issuer.subindex,
-                verifiableCredentialIndex
-            ),
-            'hex'
+            wallet.getVerifiableCredentialSigningKey(
+                this.seed,
+                { index: BigInt.asUintN(64, issuer.index), subindex: BigInt.asUintN(64, issuer.subindex) },
+                verifiableCredentialIndex >>> 0
+            )
         );
     }
 
     getVerifiableCredentialPublicKey(issuer: ContractAddress.Type, verifiableCredentialIndex: number): Buffer {
         return Buffer.from(
-            wasm.getVerifiableCredentialPublicKey(
-                this.seedAsHex,
-                this.keyDerivationNetwork,
-                issuer.index,
-                issuer.subindex,
-                verifiableCredentialIndex
-            ),
-            'hex'
+            wallet.getVerifiableCredentialPublicKey(
+                this.seed,
+                { index: BigInt.asUintN(64, issuer.index), subindex: BigInt.asUintN(64, issuer.subindex) },
+                verifiableCredentialIndex >>> 0
+            )
         );
     }
 
     getVerifiableCredentialBackupEncryptionKey(): Buffer {
-        return Buffer.from(
-            wasm.getVerifiableCredentialBackupEncryptionKey(this.seedAsHex, this.keyDerivationNetwork),
-            'hex'
-        );
+        return Buffer.from(wallet.getVerifiableCredentialBackupEncryptionKey(this.seed));
     }
 }

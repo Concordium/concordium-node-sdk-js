@@ -9,7 +9,7 @@ const config: Config = {
     moduleNameMapper: {
         ...nodeConfig.moduleNameMapper,
         // Jest runs on Node without a TurboModule. Use the desktop implementations for
-        // shared SDK tests. Native-specific tests mock the bridge at the call boundary.
+        // shared SDK tests.
         '^@concordium/rust-bindings/uniffi/(dapp|wallet)$': '<rootDir>/../rust-bindings/lib/$1/uniffi/index.cjs',
     },
     globals: {

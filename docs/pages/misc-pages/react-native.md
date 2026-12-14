@@ -1,38 +1,40 @@
-## Using the SDK with react native
+## Using the SDK with React Native
 
-To use the SDK in a react native context, it is required to include some polyfills for functionality used in the SDK.
-The list of polyfills to be installed in the project alongside `@concordium/web-sdk` include:
+Use React Native 0.76 or later with Hermes and the New Architecture. Install the
+SDK and configure the native bindings package for autolinking.
 
-```json
-{
-    ...
-    "dependencies": {
-        "@azure/core-asynciterator-polyfill": "...",
-        "@stardazed/streams-polyfill": "...",
-        "react-native-get-random-values": "...",
-        "react-native-polyfill-globals": "...",
-        "text-encoding": "..."
-}
-}
+```sh
+npm install @concordium/web-sdk
 ```
 
-### Installation
+For apps using the React Native Community CLI, add the SDK's transitive
+dependency to your app's `react-native.config.js`.
 
-```bash
-yarn add @concordium/web-sdk react-native-polyfill-globals react-native-get-random-values text-encoding @azure/core-asynciterator-polyfill @stardazed/streams-polyfill # or npm install
-npx pod-install # if building for ios, adds native modules from dependencies to project.
+```js
+module.exports = {
+    dependencies: {
+        '@concordium/rust-bindings': {},
+    },
+};
 ```
 
-### Adding polyfill to app
+If your package manager installs the bindings under the SDK, set `root` in
+that entry to the bindings package directory resolved from
+`@concordium/web-sdk/package.json`. Run `pod install` in the app's `ios/`
+directory and rebuild the app.
 
-{@codeblock ~~:reactnative/polyfill.ts#documentation-snippet}
+### Using the native bindings
 
-{@codeblock ~~:reactnative/index.js#documentation-snippet}
+Import the same synchronous SDK API used in Node.js and browsers. Metro selects
+the native backend for wallet, proof, and contract schema operations. The SDK
+bundles UTF-8 support for Hermes.
 
-This ensures the native modules required by the SDK are present.
+```ts
+import { ConcordiumHdWallet } from '@concordium/web-sdk';
 
-### Unsupported functionality
+const wallet = ConcordiumHdWallet.fromSeedPhrase(phrase, 'Testnet');
+const key = wallet.getAccountPublicKey(providerIndex, 0, 0);
+```
 
-Due to current lack of support for web assembly in react native, some aspects of the SDK are not supported on the platform.
-This is specifically scoped to the functionality exposed at the entrypoint `@concordium/web-sdk/wasm`. Everything else supported on web
-platforms should also be supported on react native.
+The React Native example also uses polyfills for its gRPC-Web streaming and
+JavaScript signing examples. See its [setup instructions](https://github.com/Concordium/concordium-node-sdk-js/tree/main/examples/reactnative).

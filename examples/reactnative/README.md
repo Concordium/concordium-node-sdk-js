@@ -1,8 +1,7 @@
 # Concordium SDK example for React Native
 
-This app uses React Native 0.83.10, Hermes, and the New Architecture. It derives a Testnet account public key through
-`@concordium/web-sdk/react-native` and displays a contract schema through `Native` from `@concordium/web-sdk`.
-Both Promise APIs call the linked UniFFI module. The app displays these results without a network connection. Its
+This app uses React Native 0.83.10, Hermes, and the New Architecture. It derives a Testnet account public key and displays a contract schema using the synchronous API from `@concordium/web-sdk`.
+Both calls use the linked UniFFI module. The app displays these results without a network connection. Its
 gRPC-Web and message-signing examples write to the Metro console.
 
 ## Build and run
@@ -10,7 +9,7 @@ gRPC-Web and message-signing examples write to the Metro console.
 Use Node.js 20.19.4 or later and set up the
 [React Native development environment](https://reactnative.dev/docs/set-up-your-environment).
 Install the Rust toolchain and targets for your platform as described in the
-[Concordium native build instructions](../../packages/react-native/README.md#build-and-pack-from-source).
+[Concordium native build instructions](../../packages/rust-bindings/react-native/README.md#build-and-pack-from-source).
 
 From the repository root:
 

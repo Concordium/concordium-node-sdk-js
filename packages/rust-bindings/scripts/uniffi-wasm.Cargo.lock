@@ -522,45 +522,15 @@ version = "0.1.0"
 dependencies = [
  "anyhow",
  "concordium_base",
- "concordium_rust_bindings_dapp",
- "concordium_rust_bindings_wallet",
  "getrandom",
  "hex",
  "key_derivation",
+ "rand 0.8.5",
  "serde",
  "serde_json",
  "thiserror 2.0.12",
  "uniffi",
  "wallet_library",
-]
-
-[[package]]
-name = "concordium_rust_bindings_common"
-version = "0.1.0"
-
-[[package]]
-name = "concordium_rust_bindings_dapp"
-version = "0.1.0"
-dependencies = [
- "anyhow",
- "concordium_base",
- "concordium_rust_bindings_common",
- "hex",
- "serde_json",
-]
-
-[[package]]
-name = "concordium_rust_bindings_wallet"
-version = "0.1.0"
-dependencies = [
- "anyhow",
- "concordium_base",
- "concordium_rust_bindings_common",
- "hex",
- "key_derivation",
- "rand",
- "serde",
- "serde_json",
 ]
 
 [[package]]

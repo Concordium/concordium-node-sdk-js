@@ -92,7 +92,7 @@ npm_config_target_arch=x64 yarn
 
 Install [rustup](https://www.rust-lang.org/tools/install) and the
 [UniFFI build prerequisites](./packages/rust-bindings/README.md#build-from-source).
-Use the [React Native build instructions](./packages/react-native/README.md#build-and-pack-from-source)
+Use the [React Native build instructions](./packages/rust-bindings/react-native/README.md#build-and-pack-from-source)
 to include iOS and Android artifacts.
 
 To build the project run

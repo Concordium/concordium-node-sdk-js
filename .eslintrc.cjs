@@ -50,7 +50,7 @@ module.exports = {
             'examples/wallet-connection/sponsoredTransactions': 'tsconfig.json',
             'packages/ccd-js-gen': 'tsconfig.eslint.json',
             'packages/react-components': 'tsconfig.json',
-            'packages/react-native/module': 'tsconfig.json',
+            'packages/rust-bindings/react-native/module': 'tsconfig.json',
             'packages/sdk': 'tsconfig.json',
             'packages/wallet-connectors': 'tsconfig.eslint.json',
         }).map(([directory, tsconfig]) => ({

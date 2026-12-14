@@ -107,14 +107,15 @@
     ],
     "scripts": {
         "rustfmt": "cargo +1.89 fmt --all",
-        "clippy": "cargo +1.89 clippy --workspace --locked --tests --benches -- -Dclippy::all",
+        "clippy": "cargo +1.89 clippy --all-features --locked --tests --benches -- -Dclippy::all",
         "build": "yarn build:uniffi-wasm && yarn build:native",
         "clean": "rimraf -- target lib android ConcordiumNative.podspec react-native.js",
-        "prettier": "prettier . --ignore-path ../../.gitignore --ignore-path ../../.prettierignore --ignore-path .gitignore",
+        "prettier": "prettier . --ignore-path ../../.gitignore --ignore-path ../../.prettierignore --ignore-path .gitignore --ignore-path react-native/.gitignore",
         "fmt": "yarn prettier --write",
         "fmt-check": "yarn prettier --check",
-        "build:native": "node ../react-native/scripts/build.mjs",
-        "build:uniffi-wasm": "node scripts/build-uniffi-wasm.mjs"
+        "build:native": "node react-native/scripts/build.mjs",
+        "build:uniffi-wasm": "bash scripts/build-uniffi-wasm.sh",
+        "check:browser-bundles": "node scripts/check-browser-bundles.mjs"
     },
     "devDependencies": {
         "binaryen": "^114.0.0",

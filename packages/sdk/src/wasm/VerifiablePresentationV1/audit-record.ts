@@ -1,4 +1,4 @@
-import * as wasm from '@concordium/rust-bindings/wallet';
+import * as wasm from '@concordium/rust-bindings/uniffi/wallet';
 import { Buffer } from 'buffer/index.js';
 import _JB from 'json-bigint';
 
@@ -442,7 +442,7 @@ export type Anchor = {
     public?: Record<string, any>;
 };
 
-type VerificationAuditV1Input = {
+export type VerificationAuditV1Input = {
     record: VerificationAuditRecordV1;
     publicInfo?: Record<string, HexString>;
 };
@@ -469,7 +469,7 @@ export function createAnchor(record: VerificationAuditRecordV1, info?: Record<st
             {}
         );
     }
-    return wasm.createVerificationAuditV1Anchor(JSONBig.stringify(input));
+    return new Uint8Array(wasm.createVerificationAuditV1Anchor(JSONBig.stringify(input)));
 }
 
 /**
@@ -517,7 +517,7 @@ export function computeAnchorHash(record: VerificationAuditRecordV1, info?: Reco
             {}
         );
     }
-    return wasm.computeVerificationAuditV1AnchorHash(JSONBig.stringify(input));
+    return new Uint8Array(wasm.computeVerificationAuditV1AnchorHash(JSONBig.stringify(input)));
 }
 
 /**

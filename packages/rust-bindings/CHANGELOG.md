@@ -2,6 +2,27 @@
 
 ## Unreleased
 
+### Breaking changes
+
+- React Native requires 0.76 or later, Hermes, and the New Architecture.
+  Bindings use the linked UniFFI module synchronously.
+- Binding functions use the UniFFI signatures, including structured wallet
+  derivation arguments and `ArrayBuffer` results.
+- Removed the legacy WASM and React Native JavaScript fallback builds, the
+  `/bundler`, `/bundler/dapp`, and `/bundler/wallet` entry points, and the
+  Rust bindings UMD bundles. See the [upgrade guide](README.md#upgrade-to-50)
+  for replacement imports.
+- Removed the low-level `createCredentialV1` export. Use `createCredentialPayload`
+  and `signCredentialTransaction` from `@concordium/web-sdk`.
+- Removed the wallet's ISO 3166-1, ISO 3166-2, and ISO 3166-3 lookups and
+  result classes. See the [ISO lookup replacements](README.md#upgrade-to-50).
+
+### Changed
+
+- The root, `/dapp`, and `/wallet` use synchronous UniFFI WASM in Node.js
+  and browsers. The browser wallet and schema artifacts are built separately.
+  The `/uniffi/dapp` and `/uniffi/wallet` aliases remain available.
+
 ## 4.1.0
 
 ### Added

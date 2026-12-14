@@ -9,13 +9,17 @@ const { getDefaultConfig, mergeConfig } = require('@react-native/metro-config');
  */
 const config = {
     resolver: {
-        unstable_enableSymlinks: true, // This is only needed due to @concordium/web-sdk being symlinked.
-        unstable_enablePackageExports: true, // Enables referencing by "exports" field in package.json
+        unstable_enablePackageExports: true,
+        resolveRequest(context, moduleName, platform) {
+            // Workspace packages resolve through their real paths. Keep the
+            // app and the UniFFI bridge on the same React Native runtime.
+            if (/^(react|react-native)(\/|$)/.test(moduleName)) {
+                context = { ...context, originModulePath: path.join(__dirname, 'index.js') };
+            }
+            return context.resolveRequest(context, moduleName, platform);
+        },
     },
-    watchFolders: [
-        path.resolve(__dirname, '../../node_modules'),
-        path.resolve(__dirname, '../../node_modules/@concordium/web-sdk'),
-    ],
+    watchFolders: [path.resolve(__dirname, '../..')],
 };
 
 module.exports = mergeConfig(getDefaultConfig(__dirname), config);

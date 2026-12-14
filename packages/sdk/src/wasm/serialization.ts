@@ -1,13 +1,27 @@
-import * as wasm from '@concordium/rust-bindings/wallet';
+import * as wasm from '@concordium/rust-bindings/uniffi/wallet';
 import { Buffer } from 'buffer/index.js';
 import JSONbig from 'json-bigint';
 
-import type { CredentialDeploymentDetails, CredentialDeploymentPayload } from '../types.js';
+import type { CredentialDeploymentDetails, CredentialDeploymentInfo, CredentialDeploymentPayload } from '../types.js';
 
-interface DeploymentDetailsResult {
-    credInfo: string;
+export interface CredentialDeploymentSerialization {
+    credInfo: CredentialDeploymentInfo;
     serializedTransaction: string;
     transactionHash: string;
+}
+
+/** Builds the signed deployment details, serialized transaction, and transaction hash. */
+export function getCredentialDeploymentDetails(
+    deployment: CredentialDeploymentDetails,
+    signatures: string[]
+): CredentialDeploymentSerialization {
+    return JSONbig.parse(
+        wasm.getDeploymentDetails(
+            signatures,
+            JSONbig.stringify(deployment.unsignedCdi),
+            BigInt.asUintN(64, deployment.expiry.expiryEpochSeconds)
+        )
+    );
 }
 
 /**
@@ -21,14 +35,7 @@ export function getCredentialDeploymentTransactionHash(
     credentialDeployment: CredentialDeploymentDetails,
     signatures: string[]
 ): string {
-    const credentialDeploymentInfo: DeploymentDetailsResult = JSON.parse(
-        wasm.getDeploymentDetails(
-            signatures,
-            JSONbig.stringify(credentialDeployment.unsignedCdi),
-            credentialDeployment.expiry.expiryEpochSeconds
-        )
-    );
-    return credentialDeploymentInfo.transactionHash;
+    return getCredentialDeploymentDetails(credentialDeployment, signatures).transactionHash;
 }
 
 /**
@@ -42,14 +49,7 @@ export function serializeCredentialDeploymentTransactionForSubmission(
     credentialDeployment: CredentialDeploymentDetails,
     signatures: string[]
 ): Buffer {
-    const credentialDeploymentInfo: DeploymentDetailsResult = JSON.parse(
-        wasm.getDeploymentDetails(
-            signatures,
-            JSONbig.stringify(credentialDeployment.unsignedCdi),
-            credentialDeployment.expiry.expiryEpochSeconds
-        )
-    );
-    return Buffer.from(credentialDeploymentInfo.serializedTransaction, 'hex');
+    return Buffer.from(getCredentialDeploymentDetails(credentialDeployment, signatures).serializedTransaction, 'hex');
 }
 
 export function serializeCredentialDeploymentPayload(

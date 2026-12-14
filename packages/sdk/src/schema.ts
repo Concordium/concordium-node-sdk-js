@@ -1,4 +1,4 @@
-import * as wasm from '@concordium/rust-bindings';
+import * as bindings from '@concordium/rust-bindings/uniffi/dapp';
 import { Buffer } from 'buffer/index.js';
 import JSONbig from 'json-bigint';
 
@@ -6,6 +6,22 @@ import { SchemaVersion, SmartContractTypeValues } from './types.js';
 import * as ContractName from './types/ContractName.js';
 import * as EntrypointName from './types/EntrypointName.js';
 import * as Parameter from './types/Parameter.js';
+
+function callSchema<Args extends unknown[]>(
+    operation: (...args: Args) => string,
+    prefix: string,
+    ...args: Args
+): string {
+    try {
+        return operation(...args);
+    } catch (error) {
+        const bindingPrefix = 'IdentityError.SchemaFailed: Invalid contract schema input: ';
+        if (error instanceof Error && error.message.startsWith(bindingPrefix)) {
+            throw new Error(prefix + error.message.slice(bindingPrefix.length));
+        }
+        throw error;
+    }
+}
 
 /**
  * @param moduleSchema buffer for the schema of a module that contains the contract
@@ -18,7 +34,9 @@ export function getInitContractParameterSchema(
     contractName: ContractName.Type,
     schemaVersion?: SchemaVersion
 ): Uint8Array {
-    const parameterSchema = wasm.getInitContractParameterSchema(
+    const parameterSchema = callSchema(
+        bindings.getInitContractParameterSchema,
+        'unable to get parameter schema, due to: ',
         Buffer.from(moduleSchema).toString('hex'),
         ContractName.toString(contractName),
         schemaVersion
@@ -39,7 +57,9 @@ export function getUpdateContractParameterSchema(
     receiveFunctionName: EntrypointName.Type,
     schemaVersion?: SchemaVersion
 ): Uint8Array {
-    const parameterSchema = wasm.getReceiveContractParameterSchema(
+    const parameterSchema = callSchema(
+        bindings.getReceiveContractParameterSchema,
+        'Unable to get parameter schema, due to: ',
         Buffer.from(moduleSchema).toString('hex'),
         ContractName.toString(contractName),
         EntrypointName.toString(receiveFunctionName),
@@ -53,7 +73,11 @@ export function getUpdateContractParameterSchema(
  * @returns JSON template of the schema
  */
 export function displayTypeSchemaTemplate(rawSchema: ArrayBuffer): string {
-    return wasm.displayTypeSchemaTemplate(Buffer.from(rawSchema).toString('hex'));
+    return callSchema(
+        bindings.displayTypeSchemaTemplate,
+        'Unable to get template of schema: ',
+        Buffer.from(rawSchema).toString('hex')
+    );
 }
 
 /**
@@ -72,7 +96,9 @@ export function serializeInitContractParameters(
     schemaVersion?: SchemaVersion,
     verboseErrorMessage = false
 ): Parameter.Type {
-    const serializedParameters = wasm.serializeInitContractParameters(
+    const serializedParameters = callSchema(
+        bindings.serializeInitContractParameters,
+        'Unable to serialize parameters, due to: ',
         JSONbig.stringify(parameters),
         Buffer.from(rawSchema).toString('hex'),
         ContractName.toString(contractName),
@@ -100,7 +126,9 @@ export function serializeUpdateContractParameters(
     schemaVersion?: SchemaVersion,
     verboseErrorMessage = false
 ): Parameter.Type {
-    const serializedParameters = wasm.serializeReceiveContractParameters(
+    const serializedParameters = callSchema(
+        bindings.serializeReceiveContractParameters,
+        'Unable to serialize parameters, due to: ',
         JSONbig.stringify(parameters),
         Buffer.from(rawSchema).toString('hex'),
         ContractName.toString(contractName),
@@ -124,7 +152,9 @@ export function serializeTypeValue(
     rawSchema: ArrayBuffer,
     verboseErrorMessage = false
 ): Parameter.Type {
-    const serializedValue = wasm.serializeTypeValue(
+    const serializedValue = callSchema(
+        bindings.serializeTypeValue,
+        '',
         JSONbig.stringify(value),
         Buffer.from(rawSchema).toString('hex'),
         verboseErrorMessage
@@ -143,7 +173,9 @@ export function deserializeContractState(
     verboseErrorMessage = false
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
 ): any {
-    const serializedState = wasm.deserializeState(
+    const serializedState = callSchema(
+        bindings.deserializeState,
+        '',
         ContractName.toString(contractName),
         Buffer.from(state).toString('hex'),
         Buffer.from(schema).toString('hex'),
@@ -177,7 +209,9 @@ export function deserializeReceiveReturnValue(
     verboseErrorMessage = false
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
 ): any {
-    const deserializedReturnValue = wasm.deserializeReceiveReturnValue(
+    const deserializedReturnValue = callSchema(
+        bindings.deserializeReceiveReturnValue,
+        '',
         Buffer.from(returnValueBytes).toString('hex'),
         Buffer.from(moduleSchema).toString('hex'),
         ContractName.toString(contractName),
@@ -211,7 +245,9 @@ export function deserializeReceiveError(
     verboseErrorMessage = false
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
 ): any {
-    const deserializedError = wasm.deserializeReceiveError(
+    const deserializedError = callSchema(
+        bindings.deserializeReceiveError,
+        '',
         Buffer.from(errorBytes).toString('hex'),
         Buffer.from(moduleSchema).toString('hex'),
         ContractName.toString(contractName),
@@ -242,7 +278,9 @@ export function deserializeInitError(
     verboseErrorMessage = false
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
 ): any {
-    const deserializedError = wasm.deserializeInitError(
+    const deserializedError = callSchema(
+        bindings.deserializeInitError,
+        '',
         Buffer.from(errorBytes).toString('hex'),
         Buffer.from(moduleSchema).toString('hex'),
         ContractName.toString(contractName),
@@ -270,7 +308,9 @@ export function deserializeTypeValue(
     rawSchema: ArrayBuffer,
     verboseErrorMessage = false
 ): SmartContractTypeValues {
-    const deserializedValue = wasm.deserializeTypeValue(
+    const deserializedValue = callSchema(
+        bindings.deserializeTypeValue,
+        'Unable to deserialize value due to: ',
         Buffer.from(value).toString('hex'),
         Buffer.from(rawSchema).toString('hex'),
         verboseErrorMessage

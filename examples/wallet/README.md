@@ -6,11 +6,18 @@ nothing is persisted.
 
 ## Installing
 
-From the root of concordium-node-sdk-js you must run
+Install the [UniFFI WebAssembly prerequisites](../../packages/rust-bindings/README.md#build-from-source).
+Then run these commands from the repository root:
 
 ```console
-yarn install
+yarn install --immutable
+yarn workspace @concordium/rust-bindings build:uniffi-wasm
+yarn workspace @concordium/web-sdk build
 ```
+
+The SDK initializes UniFFI synchronously in the browser and in each wallet worker.
+The account worker creates an unsigned payload with `createCredentialPayloadNoSeed` using the
+wallet's derived keys and randomness. The main thread signs it with `signCredentialTransaction`.
 
 ### Skip building
 
@@ -34,7 +41,7 @@ to only install dependencies related to examples.
 
 ## Running
 
-When dependencies have been installed, then build and run the example by executing
+From `examples/wallet`, build and run the example:
 
 ```console
 yarn build && yarn start

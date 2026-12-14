@@ -22,8 +22,7 @@ concurrency:
 
 env:
   NODE_VERSION: 24.13.1
-  RUST_VERSION: 1.85
-  WASM_PACK_VERSION: 0.13.1
+  RUST_VERSION: '1.89'
 
 jobs:
   build:
@@ -40,8 +39,7 @@ jobs:
 
       - name: Install rust
         run: |
-          rustup default ${{ env.RUST_VERSION }}
-          cargo +stable install wasm-pack@${{ env.WASM_PACK_VERSION }}
+          rustup toolchain install ${{ env.RUST_VERSION }} --profile minimal --target wasm32-unknown-unknown
 
       - uses: Swatinem/rust-cache@v2
         with:

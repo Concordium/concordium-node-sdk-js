@@ -1,4 +1,4 @@
-const esModules = ['@noble/ed25519', 'react-native', '@react-native'].join('|');
+const esModules = ['react-native', '@react-native'].join('|');
 
 module.exports = {
     preset: 'react-native',

@@ -1,6 +1,7 @@
-import * as wasm from '@concordium/rust-bindings/wallet';
+import * as wasm from '@concordium/rust-bindings/uniffi/wallet';
 
-import type { IdProofInput, IdProofOutput } from '../id/index.js';
+import type { IdProofInput, IdProofOutput, VerifyIdProofInput } from '../id/index.js';
+import { stringify } from '../json-bigint.js';
 import { getKeyDerivationNetwork } from '../networkHelpers.js';
 import type {
     ArInfo,
@@ -46,7 +47,7 @@ export type IdentityRequestWithKeysInput = IdentityRequestInputCommon & {
  * the request.
  */
 export function createIdentityRequestWithKeys(input: IdentityRequestWithKeysInput): Versioned<IdObjectRequestV1> {
-    const rawRequest = wasm.createIdRequestV1(JSON.stringify(input));
+    const rawRequest = wasm.createIdentityRequestWithKeys(JSON.stringify(input));
     try {
         return JSON.parse(rawRequest).idObjectRequest;
     } catch (e) {
@@ -133,7 +134,7 @@ export function createIdentityRecoveryRequest(input: IdentityRecoveryRequestInpu
 export function createIdentityRecoveryRequestWithKeys(
     input: IdentityRecoveryRequestWithKeysInput
 ): Versioned<IdRecoveryRequest> {
-    const rawRequest = wasm.createIdentityRecoveryRequest(JSON.stringify(input));
+    const rawRequest = wasm.createIdentityRecoveryRequestWithKeys(JSON.stringify(input));
     try {
         return JSON.parse(rawRequest).idRecoveryRequest;
     } catch (e) {
@@ -153,4 +154,9 @@ export function getIdProof(input: IdProofInput): IdProofOutput {
         throw new Error(rawRequest);
     }
     return out;
+}
+
+/** Verifies an identity proof against its statement, challenge and public credential commitments. */
+export function verifyIdProof(input: VerifyIdProofInput): boolean {
+    return wasm.verifyIdProof(stringify(input));
 }

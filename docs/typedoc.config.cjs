@@ -60,7 +60,7 @@ module.exports = {
                                 source: 'add-credential.md',
                             },
                             {
-                                name: 'Optimizing bundled applications',
+                                name: 'Bundling the SDK for browsers',
                                 source: 'bundler-optimizations.md',
                             },
                             {

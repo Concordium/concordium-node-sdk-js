@@ -12,11 +12,17 @@ a Concordium node.
 
 ### Building
 
-To try the examples you need to build the entire project, which can be time comsuming the first time:
+Install the [UniFFI WebAssembly prerequisites](../../packages/rust-bindings/README.md#build-from-source).
+From the repository root, build the SDK and contract client generator:
 
 ```shell
-    yarn build:dev
+yarn install --immutable
+yarn workspace @concordium/rust-bindings build:uniffi-wasm
+yarn workspace @concordium/web-sdk build
+yarn workspace @concordium/ccd-js-gen build
 ```
+
+The SDK loads the packaged UniFFI WebAssembly synchronously when a Node.js script imports it.
 
 ### Skip building
 
@@ -41,7 +47,7 @@ to only install dependencies related to examples.
 
 ### Run an example
 
-To run an example call:
+From `examples/nodejs`, run:
 
 ```shell
 yarn run-example /path/to/example.ts [opts]

@@ -2,6 +2,38 @@
 
 ## Unreleased
 
+### Added
+
+- Synchronous `generateSeedPhrase`, `generateIdentitySeed`, and
+  `verifyIdProof` on Node.js, browsers, and React Native.
+- Synchronous helpers for unsigned credential creation, credential deployment
+  details and decoding, and public validator-key fixtures.
+- The React Native identity quickstart shows how to fetch Testnet provider
+  information and chain cryptographic parameters.
+
+### Breaking changes
+
+- React Native requires 0.76 or later, Hermes, and the New Architecture.
+  Configure the SDK’s transitive `@concordium/rust-bindings` dependency for
+  autolinking and Codegen. See the [React Native installation guide](../rust-bindings/react-native/README.md#install-in-an-app).
+
+### Changed
+
+- Updated `@concordium/rust-bindings` to 5.0.0. The Node.js and browser
+  bindings initialize UniFFI WASM during import and preserve synchronous SDK calls.
+- Metro selects the linked UniFFI module for the SDK's shared synchronous API.
+- React Native bundles include UTF-8 encoding and decoding, so apps can import
+  the SDK without a UTF-8 polyfill.
+
+### Fixed
+
+- Make the SDK's namespace re-exports compatible with Metro in React Native
+  0.76.
+- Preserve integer attributes as `bigint` when creating or verifying a native
+  V1 presentation.
+- Return errors for invalid credential key or signature inputs and failed
+  Web3 ID proof creation in the shared Rust code.
+
 ## 12.1.1
 
 ### Fixed

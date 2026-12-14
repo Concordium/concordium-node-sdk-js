@@ -19,7 +19,7 @@ import {
     sendCredentialDeploymentTransaction,
 } from './util';
 
-const worker = new Worker(new URL('./account-worker.ts', import.meta.url));
+const worker = new Worker(new URL('./account-worker.ts', import.meta.url), { type: 'module' });
 
 export function CreateAccount({ identity }: { identity: IdentityObjectV1 }) {
     const navigate = useNavigate();

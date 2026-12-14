@@ -1,12 +1,15 @@
-import * as wasm from '@concordium/rust-bindings/wallet';
+import * as wasm from '@concordium/rust-bindings/uniffi/wallet';
+import { Buffer } from 'buffer/index.js';
+import JSONbig from 'json-bigint';
 
 import { deserializeUint8 } from '../deserialization.js';
 import { Cursor } from '../deserializationHelpers.js';
 import { Upward } from '../grpc/upward.js';
 import { AccountTransactionV0, AccountTransactionV1 } from '../transactions/index.js';
-import { BlockItem, BlockItemKind } from '../types.js';
+import { BlockItem, BlockItemKind, TypedCredentialDeployment } from '../types.js';
+import * as TransactionExpiry from '../types/TransactionExpiry.js';
 
-export function deserializeCredentialDeployment(serializedDeployment: Cursor) {
+function deserializeCredentialDeploymentItem(serializedDeployment: Cursor) {
     const raw = wasm.deserializeCredentialDeployment(serializedDeployment.read().toString('hex'));
     try {
         const parsed = JSON.parse(raw);
@@ -18,6 +21,16 @@ export function deserializeCredentialDeployment(serializedDeployment: Cursor) {
         // If the return value is not a proper JSON, it should be an error message.
         throw new Error(raw);
     }
+}
+
+/** Decodes a serialized account credential message including its expiry and credential. */
+export function deserializeCredentialDeployment(bytes: ArrayBuffer | Uint8Array): {
+    credential: TypedCredentialDeployment;
+    expiry: TransactionExpiry.Type;
+} {
+    const hex = Buffer.from(bytes instanceof Uint8Array ? bytes : new Uint8Array(bytes)).toString('hex');
+    const result = JSONbig({ useNativeBigInt: true }).parse(wasm.deserializeCredentialDeployment(hex));
+    return { credential: result.credential, expiry: TransactionExpiry.fromEpochSeconds(result.messageExpiry) };
 }
 
 /**
@@ -47,7 +60,7 @@ export function deserializeTransaction(serializedTransaction: ArrayBuffer): Bloc
         case BlockItemKind.CredentialDeploymentKind:
             return {
                 kind: BlockItemKind.CredentialDeploymentKind,
-                transaction: deserializeCredentialDeployment(cursor),
+                transaction: deserializeCredentialDeploymentItem(cursor),
             };
         case BlockItemKind.UpdateInstructionKind:
             throw new Error('deserialization of UpdateInstructions is not supported');
@@ -77,7 +90,7 @@ export function deserializeBlockItem(buffer: ArrayBuffer): Upward<BlockItem> {
         case BlockItemKind.CredentialDeploymentKind:
             blockItem = {
                 kind: BlockItemKind.CredentialDeploymentKind,
-                transaction: deserializeCredentialDeployment(cursor),
+                transaction: deserializeCredentialDeploymentItem(cursor),
             };
             break;
         case BlockItemKind.UpdateInstructionKind:

@@ -17,10 +17,14 @@ const bindingsOutputs = ['dapp', 'wallet'].flatMap((component) => [
 ]);
 const sdkFiles = [
     'lib/esm/index.js',
+    'lib/esm/index.d.ts',
     'lib/esm/index.react-native.js',
     'lib/esm/index.react-native.d.ts',
     metroIndex,
     'lib/min/react-native/LICENSE.exodus-bytes.txt',
+    'lib/esm/shims/ed25519/portable.js',
+    'lib/esm/shims/ed25519/default.d.ts',
+    ...['grpc', 'plt', 'schema', 'wasm'].flatMap((name) => [`lib/esm/pub/${name}.js`, `lib/esm/pub/${name}.d.ts`]),
 ];
 const bindingsFiles = [
     'react-native.js',
@@ -71,6 +75,12 @@ for (const entry of entries) {
     }
 }
 if (kind === 'sdk') {
+    if (
+        manifest.exports?.['./nodejs']?.bare !== null ||
+        manifest.exports?.['./shims/ed25519']?.bare !== './lib/esm/shims/ed25519/portable.js'
+    ) {
+        throw new Error('The SDK package manifest is missing its Bare runtime conditions.');
+    }
     if (bindingsFiles.some((path) => entries.has(`package/${path}`))) {
         throw new Error('The SDK tarball contains Rust bindings artifacts.');
     }
@@ -80,6 +90,7 @@ if (kind === 'sdk') {
     if (
         manifest['react-native'] !== metroIndex ||
         manifest.exports?.['.']?.['react-native']?.default !== `./${metroIndex}` ||
+        manifest.exports?.['./shims/ed25519']?.['react-native'] !== './lib/esm/shims/ed25519/portable.js' ||
         manifest.exports?.['./react-native'] ||
         entries.has('package/lib/esm/pub/react-native.js') ||
         entries.has('package/lib/min/react-native/pub/react-native.js')
@@ -118,6 +129,9 @@ for (const [component, subpaths] of [
     for (const subpath of subpaths) {
         const entry = manifest.exports?.[subpath];
         if (
+            Object.keys(entry ?? {})[0] !== 'bare' ||
+            entry.bare?.types !== `${types}.ts` ||
+            entry.bare?.default !== `${prefix}/uniffi/index.js` ||
             entry?.['react-native'] !== `${prefix}/react-native/index.native.js` ||
             entry?.node?.types !== `${types}.cts` ||
             entry?.node?.default !== `${prefix}/uniffi/index.cjs` ||

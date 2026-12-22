@@ -1,0 +1,8 @@
+/.wdk/
+/android-addons/
+/ios-addons/
+/node_modules/
+/*.apk
+/*.apk.idsig
+/*.bundle
+/*.frame

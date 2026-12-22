@@ -14,6 +14,7 @@ for more information
 - [concordium-web-sdk](#concordium-web-sdk)
   - [ConcordiumGRPCWebClient](#concordiumgrpcwebclient)
   - [ConcordiumGRPCNodeClient](#concordiumgrpcnodeclient)
+  - [Bare worklets](#bare-worklets)
   - [React Native](#react-native)
 <!--toc:end-->
 
@@ -69,6 +70,25 @@ return new ConcordiumGRPCWebClient(
 ```
 
 Like with the grpc web client, the fourth argument is additional options.
+
+## Bare worklets
+
+Use the WDK worklet bundler 1.0.0-beta.17 with
+`options.convertEsmToCjs: true` and the `bare-node-runtime` compatibility
+layer. The SDK root and the `/plt`, `/wasm`, `/schema`, and `/grpc` entry
+points use the byte-backed UniFFI bindings in a Bare worklet. For RPCs, use
+`ConcordiumGRPCWebClient` with an endpoint that accepts gRPC-Web.
+
+Verified on:
+
+- Android — 10 (API 29), 17 (API 37)
+- iOS — 27.2 (JavaScriptCore simulator)
+
+The iOS integration baseline is iOS 27.2 arm64 with the JavaScriptCore variant
+of Bare Kit Swift 2.6.1, which embeds Bare Kit 3.5.2 and Bare 1.40.1. The
+packaged probe has passed on the iOS simulator and on an Android arm64 emulator
+running Bare Kit 3.1.0 and Bare 1.37.1. See the
+[worklet configuration and results](../rust-bindings/test/bare-worklet/README.md).
 
 ## React Native
 

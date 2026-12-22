@@ -1,5 +1,4 @@
-// We need sync methods for react native support.
-// https://www.npmjs.com/package/@noble/ed25519#usage
+// Supply SHA-512 for hosts whose Web Crypto cannot digest Noble's ArrayBuffer.
 import * as ed from '@noble/ed25519';
 import { sha512 } from '@noble/hashes/sha512';
 

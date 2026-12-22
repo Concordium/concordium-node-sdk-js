@@ -18,6 +18,10 @@
     "types": "lib/dapp/uniffi/index.d.cts",
     "exports": {
         ".": {
+            "bare": {
+                "types": "./lib/dapp/uniffi/index.d.ts",
+                "default": "./lib/dapp/uniffi/index.js"
+            },
             "react-native": "./lib/dapp/react-native/index.native.js",
             "node": {
                 "types": "./lib/dapp/uniffi/index.d.cts",
@@ -33,6 +37,10 @@
             }
         },
         "./dapp": {
+            "bare": {
+                "types": "./lib/dapp/uniffi/index.d.ts",
+                "default": "./lib/dapp/uniffi/index.js"
+            },
             "react-native": "./lib/dapp/react-native/index.native.js",
             "node": {
                 "types": "./lib/dapp/uniffi/index.d.cts",
@@ -48,6 +56,10 @@
             }
         },
         "./uniffi/dapp": {
+            "bare": {
+                "types": "./lib/dapp/uniffi/index.d.ts",
+                "default": "./lib/dapp/uniffi/index.js"
+            },
             "react-native": "./lib/dapp/react-native/index.native.js",
             "node": {
                 "types": "./lib/dapp/uniffi/index.d.cts",
@@ -63,6 +75,10 @@
             }
         },
         "./wallet": {
+            "bare": {
+                "types": "./lib/wallet/uniffi/index.d.ts",
+                "default": "./lib/wallet/uniffi/index.js"
+            },
             "react-native": "./lib/wallet/react-native/index.native.js",
             "node": {
                 "types": "./lib/wallet/uniffi/index.d.cts",
@@ -78,6 +94,10 @@
             }
         },
         "./uniffi/wallet": {
+            "bare": {
+                "types": "./lib/wallet/uniffi/index.d.ts",
+                "default": "./lib/wallet/uniffi/index.js"
+            },
             "react-native": "./lib/wallet/react-native/index.native.js",
             "node": {
                 "types": "./lib/wallet/uniffi/index.d.cts",

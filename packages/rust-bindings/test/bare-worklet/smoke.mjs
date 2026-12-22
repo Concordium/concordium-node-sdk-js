@@ -11,7 +11,7 @@ const root = process.cwd();
 const outputDir = join(root, '.wdk');
 const bundlePath = join(root, 'probe-offline.bundle');
 await mkdir(outputDir, { recursive: true });
-const config = await loadConfig(join(root, 'wdk.jsc.config.js'));
+const config = await loadConfig(join(root, 'wdk.config.js'));
 const entry = await generateJsonRpcEntryPoint(config, outputDir);
 const { bundle } = await packBundle({
     entry,

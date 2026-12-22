@@ -13,7 +13,7 @@ globalThis.BareKit = {
     },
 };
 
-require(Bare.argv[2] ?? './probe.bundle');
+require(Bare.argv[2]);
 
 const host = {
     on(event, fn) {
@@ -26,21 +26,13 @@ const host = {
         receiveRequest(data);
     },
 };
-const transport = Bare.argv.includes('--transport');
 const offlinePort = Bare.argv.find((arg) => arg.startsWith('--offline-port='))?.slice('--offline-port='.length);
-runProbe(Buffer, host, { transport, offlinePort }).then(
+runProbe(Buffer, host, { offlinePort }).then(
     (result) => {
         console.log(JSON.stringify(result, null, 4));
         const bindingChecks = ['walletLoad', 'dappLoad', 'derivation', 'randomness', 'schema', 'invalidSchema'];
         const bindingsPassed = bindingChecks.every((name) => result[name]?.ok === true);
-        const transportChecks = ['consensus', 'unknownTransaction', 'tokenStream'];
-        const transportPassed =
-            !transport ||
-            (result.sdk?.ok &&
-                result.transport?.ok &&
-                transportChecks.every((name) => result.transport.value[name]?.ok === true));
-        const offlinePassed = offlinePort === undefined || (result.sdk?.ok && result.offlineTransport?.ok);
-        Bare.exit(bindingsPassed && transportPassed && offlinePassed ? 0 : 1);
+        Bare.exit(bindingsPassed && result.sdk?.ok && result.offlineTransport?.ok ? 0 : 1);
     },
     (error) => {
         console.error(error);

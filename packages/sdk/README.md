@@ -88,7 +88,7 @@ The iOS integration baseline is iOS 27.2 arm64 with the JavaScriptCore variant
 of Bare Kit Swift 2.6.1, which embeds Bare Kit 3.5.2 and Bare 1.40.1. The
 packaged probe has passed on the iOS simulator and on an Android arm64 emulator
 running Bare Kit 3.1.0 and Bare 1.37.1. See the
-[worklet configuration and results](../rust-bindings/test/bare-worklet/README.md).
+[offline worklet smoke test](../rust-bindings/test/bare-worklet/README.md).
 
 ## React Native
 

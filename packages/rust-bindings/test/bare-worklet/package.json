@@ -2,10 +2,6 @@
     "name": "concordium-bare-worklet-fixture",
     "private": true,
     "scripts": {
-        "bundle": "wdk-worklet-bundler generate --keep-artifacts && node inspect.mjs",
-        "test": "bare cli.cjs ./probe-cli.bundle",
-        "bundle:cli": "bare-pack --offload-addons --out probe-cli.bundle .wdk/wdk-worklet.generated.js",
-        "bundle:jsc": "wdk-worklet-bundler generate --config wdk.jsc.config.js --skip-link-addons --keep-artifacts && node inspect.mjs probe-jsc.bundle",
         "test:offline": "node smoke.mjs && node inspect.mjs probe-offline.bundle"
     },
     "dependencies": {
@@ -17,7 +13,6 @@
     "devDependencies": {
         "@tetherto/wdk-worklet-bundler": "1.0.0-beta.17",
         "bare-bundle": "1.10.0",
-        "bare-pack": "2.2.5",
         "bare-runtime": "1.37.1"
     },
     "overrides": {

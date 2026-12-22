@@ -5,9 +5,7 @@ module.exports = {
     modules: { concordiumProbe: { package: 'concordium-bare-probe' } },
     allowedModuleMethods: { concordiumProbe: { methods: ['run'] } },
     transport: 'jsonrpc',
-    output: { bundle: './probe.bundle' },
     options: {
-        convertEsmToCjs: false,
-        targets: ['ios-arm64', 'ios-arm64-simulator', 'android-arm64'],
+        convertEsmToCjs: true,
     },
 };

@@ -2,7 +2,7 @@ import Bundle from 'bare-bundle';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 
-const bytes = readFileSync(new URL(process.argv[2] ?? './probe.bundle', import.meta.url));
+const bytes = readFileSync(new URL(process.argv[2] ?? './probe-offline.bundle', import.meta.url));
 const bundle = Bundle.from(bytes);
 const bindings = Object.fromEntries(
     [...bundle.keys()]

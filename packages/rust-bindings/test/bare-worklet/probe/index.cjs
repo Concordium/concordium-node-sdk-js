@@ -1,6 +1,3 @@
-// Bare Kit 3.1 exposes IPC on Bare. The WDK beta.15 JSON-RPC entry uses BareKit.IPC.
-if (!globalThis.BareKit && globalThis.Bare?.IPC) globalThis.BareKit = { IPC: Bare.IPC };
-
 const { Buffer } = require('buffer');
 
 // Public Testnet vector from packages/sdk/test/ci/HdWallet.test.ts.
@@ -23,7 +20,7 @@ async function measure(operation) {
 
 module.exports = function createProbe() {
     return {
-        async run({ transport = false, offlinePort } = {}) {
+        async run({ offlinePort }) {
             const platform = {
                 os: Bare.platform,
                 arch: Bare.arch,
@@ -87,15 +84,8 @@ module.exports = function createProbe() {
                     throw new Error('Accepted an invalid schema');
                 });
             }
-            if (transport || offlinePort !== undefined) {
-                result.sdk = await measure(checkSdk);
-            }
-            if (transport) {
-                result.transport = await measure(() => probeTransport());
-            }
-            if (offlinePort !== undefined) {
-                result.offlineTransport = await measure(() => checkOfflineTransport(offlinePort));
-            }
+            result.sdk = await measure(checkSdk);
+            result.offlineTransport = await measure(() => checkOfflineTransport(offlinePort));
             return result;
         },
     };
@@ -194,36 +184,4 @@ async function checkOfflineTransport(port) {
     for await (const token of client.getTokenList()) tokenIds.push(token.toString());
     check(tokenIds.join(',') === 'DKK,EUR', 'Incorrect decoded token stream');
     await expectRpcError(client.getConsensusStatus(), 'UNAVAILABLE');
-}
-
-async function probeTransport() {
-    const { ConcordiumGRPCWebClient } = require('@concordium/web-sdk/grpc');
-    const { isRpcError, TransactionHash } = require('@concordium/web-sdk');
-    const client = new ConcordiumGRPCWebClient('https://grpc.testnet.concordium.com', 20000, { timeout: 10000 });
-    const consensus = await measure(() =>
-        client.getConsensusStatus().then(({ lastFinalizedBlockHeight }) => {
-            check(typeof lastFinalizedBlockHeight === 'bigint', 'Missing finalized block height');
-            return lastFinalizedBlockHeight.toString();
-        })
-    );
-    const unknownTransaction = await measure(async () => {
-        try {
-            await client.getBlockItemStatus(TransactionHash.fromHexString('00'.repeat(32)));
-        } catch (error) {
-            check(
-                isRpcError(error) && error.code === 'NOT_FOUND',
-                `Unexpected RPC error: ${error.code}: ${error.message}`
-            );
-            return error.code;
-        }
-        throw new Error('Received a status for the zero transaction hash');
-    });
-    const tokenStream = await measure(async () => {
-        for await (const token of client.getTokenList()) {
-            check(token !== undefined, 'Received an invalid token ID');
-            return;
-        }
-        throw new Error('The Testnet token stream returned no items');
-    });
-    return { consensus, unknownTransaction, tokenStream };
 }

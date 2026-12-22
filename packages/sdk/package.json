@@ -12,7 +12,7 @@
     },
     "sideEffects": [
         "lib/min/*",
-        "lib/esm/shims/ed25519/react-native.js",
+        "lib/esm/shims/ed25519/portable.js",
         "lib/esm/types/cbor/encode.js",
         "src/types/cbor/encode.ts"
     ],
@@ -34,6 +34,7 @@
         },
         "./nodejs": {
             "types": "./lib/esm/pub/nodejs.d.ts",
+            "bare": null,
             "bun": "./src/pub/nodejs.ts",
             "react-native": null,
             "browser": null,
@@ -54,7 +55,8 @@
         },
         "./shims/ed25519": {
             "types": "./lib/esm/shims/ed25519/default.d.ts",
-            "react-native": "./lib/esm/shims/ed25519/react-native.js",
+            "bare": "./lib/esm/shims/ed25519/portable.js",
+            "react-native": "./lib/esm/shims/ed25519/portable.js",
             "node": "./lib/esm/shims/ed25519/node.js",
             "default": "./lib/esm/shims/ed25519/default.js"
         }

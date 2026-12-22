@@ -1,6 +1,7 @@
 import { build } from 'esbuild';
 import { copyFileSync, mkdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
 
 const [component, generated, runtime, platform] = process.argv.slice(2);
 const types = readFileSync(`ts-src/${component}-uniffi.d.ts`, 'utf8');
@@ -29,6 +30,7 @@ export { ${names.join(', ')} } from './concordium_native.ts';
     minify: true,
     alias: { 'uniffi-bindgen-react-native': join(runtime, 'typescript/src/index.ts') },
     loader: { '.wasm': 'binary' },
+    inject: [fileURLToPath(new URL('./uniffi-wasm-text-encoder.mjs', import.meta.url))],
 };
 
 if (platform === 'node') {

@@ -153,6 +153,9 @@ jobs:
       - name: Run Tests
         run: yarn test-ci
 
+      - name: Run offline Bare worklet smoke test
+        run: bash packages/rust-bindings/test/bare-worklet/run-smoke.sh
+
   typedoc:
     name: Build docs
     runs-on: ubuntu-22.04
